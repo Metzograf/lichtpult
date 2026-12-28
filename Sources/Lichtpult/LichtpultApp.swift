@@ -6,7 +6,9 @@ struct LichtpultApp: App {
     var body: some Scene {
         Window("Lichtpult", id: "main") {
             RootView().environment(model).frame(minWidth: 1000, minHeight: 660)
+                #if PRUEFSTAND
                 .task { await Snapshots.runIfAsked(model) }
+                #endif
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)

@@ -1,3 +1,4 @@
+#if PRUEFSTAND
 import AppKit
 import LichtpultKit
 
@@ -35,11 +36,14 @@ enum Snapshots {
             m.clearTray()
         }
         // Löschweg einmal echt durchspielen, nur im Testordner.
-        if let id = m.findings[.black]?.first, id.hasPrefix(env["LICHTPULT_ORDNER"]!) {
+        // Die Markerdatei legt nur die Werkbank an. Ohne sie wird nichts gelöscht.
+        let root = env["LICHTPULT_ORDNER"]!
+        if FileManager.default.fileExists(atPath: root + "/.lichtpult-testordner"), let id = m.findings[.black]?.first, id.hasPrefix(root + "/") {
             m.keep(id); m.toggle(id); m.toggle(id); print("BEHALTEN bleibt:", m.marks[id] == .keep); m.toggle(id); let n = m.items.count
-            await m.deleteConfirmed(m.out)
+            await m.deleteConfirmed([id])
             print("LÖSCHTEST", m.notice ?? "-", "Datei weg:", !FileManager.default.fileExists(atPath: id), "Bestand:", n, "->", m.items.count, "Ablage:", m.out.count)
         }
         NSApp.terminate(nil)
     }
 }
+#endif

@@ -1,11 +1,16 @@
 #!/bin/zsh
 # Baut build/Lichtpult.app und signiert sie, damit macOS die Fotos-Freigabe über Neubauten hinweg behält.
+# Mit PRUEFSTAND=1 entsteht stattdessen build/pruefstand/Lichtpult.app mit Testordner und Selbsttest.
 set -e
 cd "${0:A:h}/.."
-swift build -c release --product Lichtpult
-APP=build/Lichtpult.app
+if [[ -n "$PRUEFSTAND" ]]; then
+  FLAGS=(--scratch-path .build/pruefstand -Xswiftc -DPRUEFSTAND); BIN=.build/pruefstand/release; APP=build/pruefstand/Lichtpult.app
+else
+  FLAGS=(); BIN=.build/release; APP=${ZIEL:-build/Lichtpult.app}
+fi
+swift build -c release --product Lichtpult $FLAGS
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/Lichtpult.iconset
-cp .build/release/Lichtpult "$APP/Contents/MacOS/"
+cp $BIN/Lichtpult "$APP/Contents/MacOS/"
 [[ -f build/Lichtpult.icns ]] || { swift scripts/icon.swift build/Lichtpult.iconset; iconutil -c icns build/Lichtpult.iconset -o build/Lichtpult.icns; }
 cp build/Lichtpult.icns "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<P
@@ -28,5 +33,5 @@ cat > "$APP/Contents/Info.plist" <<P
 </dict></plist>
 P
 ID=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')
-codesign --force --sign "${ID:--}" "$APP"
+codesign --force --options runtime --entitlements scripts/Lichtpult.entitlements --sign "${ID:--}" "$APP"
 codesign --verify "$APP" && echo "Fertig: $PWD/$APP"

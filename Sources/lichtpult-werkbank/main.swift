@@ -48,6 +48,7 @@ if args[1] == "last" {
     }
 } else if args[1] == "erzeugen" {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data().write(to: folder.appending(path: ".lichtpult-testordner"))
     var sources: [URL] = []
     for root in ["/Library/User Pictures/Animals", "/Library/User Pictures/Flowers", "/Library/User Pictures/Nature", "/Library/User Pictures/Sports", "/Library/User Pictures/Instruments"] {
         sources += (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: nil)) ?? []

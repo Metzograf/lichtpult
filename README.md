@@ -19,4 +19,5 @@ Fotos-Mediathek fragt macOS danach noch einmal; die Bilder bleiben bis zu 30 Tag
     swift test
     .build/release/lichtpult-werkbank erzeugen /tmp/bilder
     .build/release/lichtpult-werkbank messen /tmp/bilder
-    LICHTPULT_ORDNER=/tmp/bilder build/Lichtpult.app/Contents/MacOS/Lichtpult
+    PRUEFSTAND=1 scripts/bauen.sh
+    LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult

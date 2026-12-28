@@ -91,8 +91,10 @@ final class AppModel {
 
     init() {
         thumbs.totalCostLimit = 400_000_000
+        #if PRUEFSTAND
         // Testordner: läuft mit eigener Datenbank und fragt nie nach der Fotos-Mediathek.
         if let p = ProcessInfo.processInfo.environment["LICHTPULT_ORDNER"] { open(folder: URL(fileURLWithPath: p)); return }
+        #endif
         switch UserDefaults.standard.string(forKey: "quelle") {
         case "fotos" where PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized: open(PhotosLibrary(), db: "fotos")
         case let p? where p.hasPrefix("/") && FileManager.default.fileExists(atPath: p): open(folder: URL(fileURLWithPath: p))

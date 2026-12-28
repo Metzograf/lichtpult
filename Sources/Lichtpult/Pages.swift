@@ -217,7 +217,11 @@ private struct GroupRow: View {
 
 struct SearchView: View {
     @Environment(AppModel.self) private var model
+    #if PRUEFSTAND
     @State private var query = Snapshots.query
+    #else
+    @State private var query = ""
+    #endif
     @State private var hits: [String] = []
     @State private var searched = ""
     @State private var busy = false
