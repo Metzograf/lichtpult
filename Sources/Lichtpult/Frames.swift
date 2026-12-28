@@ -51,7 +51,10 @@ struct Frame: View {
 /// Kontaktbogen mit Tastatursteuerung.
 struct ContactSheet: View {
     @Environment(AppModel.self) private var model
-    let ids: [String]; var caption: ((Item) -> String?)?
+    let ids: [String]
+    /// In der Suche aus: sonst springt der Fokus beim Tippen ins Raster und ein „x“ würde ein Bild aussortieren.
+    var takesFocus = true
+    var caption: ((Item) -> String?)?
     @AppStorage("bildgroesse") private var size = 170.0
     @State private var cursor: String?
     @State private var columns = 5
@@ -69,7 +72,7 @@ struct ContactSheet: View {
                 }.padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 40)
             }
             .onGeometryChange(for: Int.self) { max(2, Int(($0.size.width - 54) / (size + 10))) } action: { columns = $0 }
-            .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true; cursor = cursor ?? ids.first }
+            .focusable().focusEffectDisabled().focused($focused).onAppear { if takesFocus { focused = true }; cursor = cursor ?? ids.first }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { k in
                 let step = k.key == .leftArrow ? -1 : k.key == .rightArrow ? 1 : k.key == .upArrow ? -columns : columns
                 let i = (cursor.flatMap { ids.firstIndex(of: $0) } ?? 0) + step

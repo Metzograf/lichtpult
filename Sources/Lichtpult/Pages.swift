@@ -249,7 +249,7 @@ struct SearchView: View {
                 else if hits.isEmpty { Empty(title: "Kein passendes Bild", text: "Beschreibe das Motiv anders oder allgemeiner.") }
                 else {
                     HStack { Text("\(Fmt.pictures(hits.count)), die besten zuerst").font(.row).foregroundStyle(Ink.muted) }.padding(.horizontal, 32).padding(.bottom, 12)
-                    ContactSheet(ids: hits).id(searched)
+                    ContactSheet(ids: hits, takesFocus: false).id(searched)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {

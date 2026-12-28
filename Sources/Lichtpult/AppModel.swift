@@ -299,9 +299,10 @@ final class AppModel {
     func search(_ q: String) async -> [String] {
         guard let siglip, !q.isEmpty else { return [] }
         let index = clip
+        let empty = Set([Finding.black, .white, .blank].flatMap { findings[$0] ?? [] })
         return await Task.detached(priority: .userInitiated) {
             guard let v = try? siglip.embed(text: q) else { return [] }
-            let hits = index.nearest(to: v, limit: 200)
+            let hits = index.nearest(to: v, limit: 200 + empty.count).filter { !empty.contains($0.id) }.prefix(200)
             guard let top = hits.first?.score else { return [] }
             return hits.filter { $0.score > max(0.045, top * 0.55) }.map(\.id)
         }.value
