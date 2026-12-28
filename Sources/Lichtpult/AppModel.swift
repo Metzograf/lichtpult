@@ -188,7 +188,7 @@ final class AppModel {
         scanTask?.cancel(); deriveTask?.cancel(); deriveTask = nil; scanning = false; generation += 1
         findings = [:]; series = []; duplicates = []; months = []; scanError = nil
         source = s; phase = .ready; section = .overview
-        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil; oldSingles = []; trail = []; purposeOnly = nil; purposeAnchor = nil
+        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil; oldSingles = []; trail = []; purposeOnly = nil; purposeAnchor = nil; burstStates = [:]
         purposeTask?.cancel(); purpose = .init(); purposeReady = false; lessons = []; alike = .init()
         trainTask?.cancel(); decisions = [:]; preferences = [:]; taste = nil; pickRule = nil; tasteValues = [:]; forYou = []; questions = []; newSince = 0; pick = .init(); stash = [:]; undoDecisions = []; seriesOf = [:]
         thumbs.removeAllObjects()
@@ -379,18 +379,23 @@ final class AppModel {
             .map { k, v in Burst(id: k, ids: v.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }.map(\.id)) }
             .sorted { (byID[$0.ids[0]]?.created ?? .distantPast) > (byID[$1.ids[0]]?.created ?? .distantPast) }
     }
-    /// Von einer Serienaufnahme (Burst) wird nur gelöscht, wenn alle ihre Bilder in der Ablage liegen. Laut
-    /// rdar://18470284 nimmt das Löschen des Hauptbilds die ganze Serie mit, auch behaltene Bilder.
-    var heldBack: [String] {
-        let bursts = Set(out.compactMap { byID[$0]?.burst })
-        guard !bursts.isEmpty else { return [] }
-        let partial = Set(items.compactMap { i in i.burst.flatMap { bursts.contains($0) && !isOut(i.id) ? $0 : nil } })
-        return out.filter { byID[$0]?.burst.map(partial.contains) ?? false }
+    /// Stand der Serien aus der Mediathek, für die Bilder in der Ablage liegen
+    var burstStates: [String: BurstState] = [:]
+    var burstPlan: BurstPlan { BurstPlan(out, burst: { byID[$0]?.burst }, states: burstStates, partly: PhotosLibrary.partlyWorks != false) }
+    /// Bilder in der Ablage, mit denen auch behaltene Bilder derselben Serie verschwinden könnten
+    var heldBack: [String] { let b = burstPlan.blocked; return b.isEmpty ? [] : out.filter(b.contains) }
+    /// Ändert sich, sobald andere Serien in der Ablage liegen
+    var burstKeys: Set<String> { Set(out.compactMap { byID[$0]?.burst }) }
+    func refreshBursts() async {
+        guard let source, source.isPhotosLibrary else { return }
+        let keys = burstKeys, run = generation, s = await Task.detached { source.bursts(keys) }.value
+        if run == generation { burstStates = s }
     }
 
     func askDelete() async {
         guard let source, !deleting else { return }
         let ids = out
+        await refreshBursts()
         let favs = await Task.detached { source.favorites(among: ids) }.value
         guard self.source?.isPhotosLibrary == source.isPhotosLibrary, ids == out else { return }
         if source.isPhotosLibrary {
@@ -411,13 +416,14 @@ final class AppModel {
             deleting = false; confirming = false; scan(); return
         }
         do {
-            let done = try await source.moveToTrash(ids), gone = ids.filter(done.contains), size = bytes(gone), stuck = ids.count - gone.count
+            let done = try await source.moveToTrash(ids), gone = ids.filter(done.gone.contains), size = bytes(gone), stuck = ids.count - gone.count
             do { try store.forget(gone) } catch { scanError = error.localizedDescription }
             do { if !gone.isEmpty { try store.logDeletion(count: gone.count, bytes: size) }; deleted = try store.deleted() } catch { scanError = error.localizedDescription }
             undoStack = []; undoDecisions = []
             dropped(gone)
             notice = (gone.isEmpty ? "Nichts gelöscht" : "\(Fmt.pictures(gone.count)) gelöscht, \(Fmt.bytes(size))")
                 + (stuck == 0 ? "" : ". \(Fmt.pictures(stuck)) hat macOS nicht gelöscht, \(stuck == 1 ? "es bleibt" : "sie bleiben") hier")
+            if !done.lost.isEmpty { notice = "Achtung: macOS hat auch \(Fmt.pictures(done.lost.count)) gelöscht, die bleiben sollten. Stell sie in der Fotos-App unter „Zuletzt gelöscht“ wieder her." }
         } catch {
             let e = error as NSError
             // Im Systemdialog „Nicht erlauben“ gewählt: kein Fehler, alles bleibt in der Ablage.

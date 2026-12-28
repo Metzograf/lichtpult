@@ -15,7 +15,11 @@ Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
   fehlen immer. Entscheidungen stehen als Vektoren in der Tabelle `lessons` und verschieben Grenzfälle.
 - **Entscheiden:** `Verdict.swift`. Ein Klick auf ein Bild öffnet es groß und markiert nie. Entschieden wird nur über Haken und Kreuz auf der Kachel, in der Großansicht oder mit K und X.
 - **Großansicht:** zeigt erst die Fassung auf dem Mac und holt von selbst eine mit bis zu 2048 Punkten aus iCloud, wenn die lokale zu klein ist.
-- **Serienaufnahmen (Bursts):** werden nur gelöscht, wenn alle ihre Bilder in der Ablage liegen, denn das Löschen des Hauptbilds nimmt laut rdar://18470284 die ganze Serie mit. Die Ablage zeigt unvollständige Serien getrennt. Nach jedem Löschen sieht die App nach, welche Bilder wirklich weg sind, und vergisst nur diese.
+- **Serienaufnahmen (Bursts):** `Burst.swift`. Löscht man das Titelbild (`representsBurst`), verschwindet die ganze Serie, löscht man
+  andere Bilder, verschwinden nur diese. Gemessen am 2026-12-28 mit erzeugten Bildern unter iOS 26.3 im Simulator, von Apple nicht
+  dokumentiert, unter macOS ungetestet. Deshalb bleibt das Titelbild in der Ablage, solange andere Bilder der Serie behalten werden.
+  Die erste teilweise Löschung auf einem Mac betrifft nur eine Serie. Fehlt danach ein behaltenes Bild, warnt die App und löscht
+  Serien nur noch im Ganzen (`serienTeilweise` in den Voreinstellungen). Nach jedem Löschen sieht sie nach, was wirklich weg ist.
 - **Persönliches Modell:** `Taste.swift`, eine kleine logistische Regression über den Suchvektoren, trainiert aus den
   Tabellen `decisions` und `preferences`. SigLIP 2 bleibt unverändert. Es schlägt erst etwas vor, wenn es an
   zurückgehaltenen Tagen nachweislich trifft. Für Strecken lernt `PickRule` Abweichungen von der festen Bewertung und

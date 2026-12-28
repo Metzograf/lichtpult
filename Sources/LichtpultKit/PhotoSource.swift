@@ -23,7 +23,9 @@ public protocol PhotoSource: Sendable {
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
     /// Der einzige Weg, auf dem Lichtpult Bilder entfernt. Wird nur vom Bestätigungsdialog aufgerufen.
     /// Meldet, welche Bilder danach wirklich weg sind. Nur die darf die App vergessen.
-    func moveToTrash(_ ids: [String]) async throws -> Set<String>
+    func moveToTrash(_ ids: [String]) async throws -> TrashResult
+    /// Aktueller Stand dieser Serienaufnahmen
+    func bursts(_ keys: Set<String>) -> [String: BurstState]
     /// Bilder, die unter derselben Kennung inzwischen ein anderer Inhalt sind als beim Scan
     func replaced(among items: [Item]) -> [String]
     /// Aktueller Stand, nicht der vom letzten Scan
@@ -136,22 +138,71 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     /// Die Kennung gehört in der Mediathek fest zu einem Bild.
     public func replaced(among items: [Item]) -> [String] { [] }
 
-    public func moveToTrash(_ ids: [String]) async throws -> Set<String> {
+    public func bursts(_ keys: Set<String>) -> [String: BurstState] {
+        var out: [String: BurstState] = [:]
+        for k in keys {
+            let o = PHFetchOptions(); o.includeAllBurstAssets = true; o.includeHiddenAssets = true
+            var s = BurstState(members: [], leads: [], picked: false)
+            PHAsset.fetchAssets(withBurstIdentifier: k, options: o).enumerateObjects { a, _, _ in
+                s.members.insert(a.localIdentifier)
+                if a.representsBurst { s.leads.insert(a.localIdentifier) }
+                if a.burstSelectionTypes.contains(.userPick) { s.picked = true }
+            }
+            if !s.members.isEmpty { out[k] = s }
+        }
+        return out
+    }
+
+    /// Hat dieser Mac schon gezeigt, dass er aus einer Serie nur die gewählten Bilder löscht? nil: noch nicht versucht
+    public static var partlyWorks: Bool? {
+        get { UserDefaults.standard.object(forKey: "serienTeilweise") as? Bool }
+        set { UserDefaults.standard.set(newValue, forKey: "serienTeilweise") }
+    }
+
+    private func present(_ ids: Set<String>) -> Set<String> {
+        var s = Set<String>(); fetch(Array(ids)).enumerateObjects { a, _, _ in s.insert(a.localIdentifier) }; return s
+    }
+
+    public func moveToTrash(_ ids: [String]) async throws -> TrashResult {
         let found = fetch(ids)
         guard found.count == ids.count else {
             throw TrashError(errorDescription: "\(ids.count - found.count) Bilder sind nicht mehr in der Mediathek. Es wurde nichts gelöscht. Prüfe die Mediathek neu und versuch es noch einmal.")
         }
-        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(found) }
-        // „Erfolg“ heißt bei Serienaufnahmen nicht, dass jedes Bild weg ist. Deshalb nachsehen.
-        var left = Set<String>()
-        for wait in [0, 1, 2] {
-            try? await Task.sleep(for: .seconds(wait)); left = []
-            fetch(ids).enumerateObjects { a, _, _ in left.insert(a.localIdentifier) }
-            if left.isEmpty { break }
+        // Serien direkt vor dem Löschen frisch ansehen, das Titelbild kann sich geändert haben.
+        var key: [String: String] = [:]
+        found.enumerateObjects { a, _, _ in key[a.localIdentifier] = a.burstIdentifier }
+        let plan = BurstPlan(ids, burst: { key[$0] }, states: bursts(Set(key.values)), partly: Self.partlyWorks != false)
+        guard plan.blocked.isEmpty else {
+            throw TrashError(errorDescription: "Eine Serie hat sich inzwischen geändert. Es wurde nichts gelöscht. Öffne die Ablage noch einmal.")
         }
-        let gone = Set(ids).subtracting(left)
+        var out = TrashResult(gone: [])
+        func round(_ part: [String]) async throws {
+            let assets = fetch(part)
+            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
+            // „Erfolg“ heißt bei Serienaufnahmen nicht, dass jedes Bild weg ist. Deshalb nachsehen.
+            var left = Set<String>()
+            for wait in [0, 1, 2] { try? await Task.sleep(for: .seconds(wait)); left = present(Set(part)); if left.isEmpty { break } }
+            out.gone.formUnion(Set(part).subtracting(left))
+            // Verschwindet ein behaltenes Bild, dann nie wieder aus Serien nur teilweise löschen.
+            if !plan.siblings.isEmpty {
+                out.lost = plan.siblings.subtracting(present(plan.siblings))
+                if !out.lost.isEmpty { Self.partlyWorks = false }
+            }
+        }
+        var rest = ids
+        if !plan.probe.isEmpty, Self.partlyWorks == nil {
+            try await round(plan.probe)
+            if out.lost.isEmpty, out.gone.isSuperset(of: plan.probe) { Self.partlyWorks = true }
+            let skip = Self.partlyWorks == true ? Set(plan.probe) : plan.partial
+            rest = ids.filter { !skip.contains($0) }
+        }
+        if !rest.isEmpty, out.lost.isEmpty {
+            // Wer die zweite Nachfrage ablehnt, hat die erste Löschung trotzdem schon bestätigt.
+            do { try await round(rest) } catch { if out.gone.isEmpty { throw error } }
+        }
+        let gone = out.gone
         lock.withLock { for id in gone { assets[id] = nil } }
-        return gone
+        return out
     }
 }
 
@@ -210,9 +261,10 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         }.map(\.id)
     }
 
-    public func moveToTrash(_ ids: [String]) async throws -> Set<String> {
+    public func bursts(_ keys: Set<String>) -> [String: BurstState] { [:] }
+    public func moveToTrash(_ ids: [String]) async throws -> TrashResult {
         _ = try await NSWorkspace.shared.recycle(ids.map { URL(fileURLWithPath: $0) })
-        return Set(ids.filter { !FileManager.default.fileExists(atPath: $0) })
+        return TrashResult(gone: Set(ids.filter { !FileManager.default.fileExists(atPath: $0) }))
     }
     public func favorites(among ids: [String]) -> Set<String> { [] }
 }

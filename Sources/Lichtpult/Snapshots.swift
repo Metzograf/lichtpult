@@ -136,9 +136,11 @@ enum Snapshots {
             // iCloud: ein Bild, von dem hier nur eine kleine Vorschau liegt
             // Serienaufnahme, die nur zum Teil in der Ablage liegt
             do {
-                let b = Array(ids[4...8]); m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.fakeBurst(b); m.putOut([b[0], b[1], b[2], ids[0]]); m.section = .tray
+                let b = Array(ids[4...8]); m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.fakeBurst(b); m.burstStates = ["prüfstand": BurstState(members: Set(b), leads: [b[0]], picked: false)]; m.putOut([b[0], b[1], b[2], ids[0]]); m.section = .tray
                 print("SERIE zurückgehalten:", m.heldBack.count, "Serien:", m.heldBursts.map(\.ids.count)); await shot("hell-22-serie-band")
                 m.toggle(ids[0]); m.keep(b[4]); await shot("hell-23-serien"); NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-23-serien"); NSApp.appearance = NSAppearance(named: .aqua)
+                m.confirming = true; await shot("hell-27-serie-dialog") { w.attachedSheet }; m.confirming = false; print("SERIE löschbar:", m.burstPlan.partial == [b[1], b[2]], "nur Titelbild bleibt:", m.heldBack == [b[0]])
+                m.burstStates["prüfstand"]!.picked = true; print("SERIE mit Auswahl:", m.heldBack.count); await shot("hell-28-serie-zeile"); m.burstStates = [:]; print("SERIE unbekannt:", m.heldBack.count); m.burstStates = ["prüfstand": BurstState(members: Set(b), leads: [b[0]], picked: false)]
                 m.putOut([b[3], b[4]]); print("SERIE Behaltenes bleibt:", m.marks[b[4]] == .keep, "noch zurück:", m.heldBack.count)
                 m.keep(b[4]); m.putOut([b[4]]); print("SERIE ganz:", m.heldBack.count, "Ablage:", m.out.count)
                 let base = m.sourceNow!; m.swap(source: CloudFake(base)); let n = m.items.count, had = m.deleted.count
@@ -207,7 +209,8 @@ final class CloudFake: PhotoSource, @unchecked Sendable {
         return offline ? LoadedImage(image: nil, inCloud: true) : await base.image(id, edge: edge, network: true)
     }
     /// Behauptet Erfolg, lässt aber die Hälfte stehen. Es wird nichts angefasst.
-    func moveToTrash(_ ids: [String]) async throws -> Set<String> { Set(ids.prefix(ids.count / 2)) }
+    func moveToTrash(_ ids: [String]) async throws -> TrashResult { TrashResult(gone: Set(ids.prefix(ids.count / 2))) }
+    func bursts(_ keys: Set<String>) -> [String: BurstState] { base.bursts(keys) }
     func replaced(among items: [Item]) -> [String] { base.replaced(among: items) }
     func favorites(among ids: [String]) -> Set<String> { base.favorites(among: ids) }
 }

@@ -327,8 +327,9 @@ struct TrayView: View {
                 }
             }
             if !held.isEmpty, !some {
-                band("square.stack.3d.down.right", held.count == 1 ? "1 Serienbild lässt sich noch nicht löschen" : "\(Fmt.n(held.count)) Serienbilder lassen sich noch nicht löschen",
-                     "Eine Serienaufnahme lässt sich von hier nur im Ganzen löschen, sonst könnten behaltene Bilder mit verschwinden. Bei diesen Serien liegt erst ein Teil in der Ablage.") {
+                band("square.stack.3d.down.right", held.count == 1 ? "1 Serienbild bleibt vorerst hier" : "\(Fmt.n(held.count)) Serienbilder bleiben vorerst hier",
+                     PhotosLibrary.partlyWorks == false ? "macOS löscht auf diesem Mac nur ganze Serien. Behältst du Bilder daraus, bleibt der Rest deshalb hier."
+                         : "Mit dem Titelbild einer Serie löscht macOS die ganze Serie. Behältst du andere Bilder daraus, bleibt das Titelbild deshalb hier.") {
                     if !free.isEmpty { Button(inBursts ? "Ganze Ablage zeigen" : "Serien zeigen") { bursts.toggle() }.buttonStyle(PultButton()) }
                 }
             }
@@ -349,6 +350,7 @@ struct TrayView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
             }
         }
+        .task(id: model.burstKeys) { await model.refreshBursts() }
     }
     private func note(_ free: [String], _ held: [String]) -> String {
         if free.isEmpty, held.isEmpty { return "Hier sammelst du, was wegkann." }
@@ -381,7 +383,7 @@ private struct BurstRow: View {
     var body: some View {
         let rest = burst.ids.filter { !model.isOut($0) }
         let free = rest.filter { model.marks[$0] != .keep && model.byID[$0]?.favorite != true }, kept = rest.count - free.count
-        let first = model.byID[burst.ids[0]]?.created
+        let first = model.byID[burst.ids[0]]?.created, state = model.burstStates[burst.id]
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(first.map { "\(Fmt.day($0)), \(Fmt.time($0))" } ?? "Ohne Datum").font(.system(size: 14, weight: .semibold))
@@ -391,11 +393,16 @@ private struct BurstRow: View {
                 if !free.isEmpty { Button(free.count == 1 ? "Übriges auch ablegen" : "Übrige \(Fmt.n(free.count)) auch ablegen") { model.putOut(free) }.buttonStyle(PultButton()).monospacedDigit() }
             }
             if kept > 0 {
-                Text("Willst du einzelne Bilder behalten, öffne die Serie in der Fotos-App und nimm dort „Auswahl treffen“.").font(.note).foregroundStyle(Ink.muted)
+                Text((state?.picked == true ? "Für diese Serie hast du in der Fotos-App schon eine Auswahl getroffen, deshalb ändert Lichtpult daran nichts. " : "")
+                     + "Den Rest wirst du in der Fotos-App los: Serie öffnen, „Auswahl treffen“, deine Bilder anklicken, „Fertig“ und dann „Nur Auswahl behalten“.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
-                    ForEach(burst.ids.sorted { !model.isOut($0) && model.isOut($1) }, id: \.self) { Frame(id: $0, list: burst.ids).frame(width: 150, height: 150) }
+                    ForEach(burst.ids.sorted { !model.isOut($0) && model.isOut($1) }, id: \.self) { id in
+                        Frame(id: id, list: burst.ids).frame(width: 150, height: 150).overlay(alignment: .topLeading) {
+                            if state?.leads.contains(id) == true { Text("Titelbild").font(.note).foregroundStyle(Ink.text).padding(.horizontal, 7).padding(.vertical, 3).background(Ink.pane, in: .capsule).padding(7).allowsHitTesting(false) }
+                        }
+                    }
                 }.padding(.horizontal, 32).padding(.vertical, 6)
             }.frame(height: 176).padding(.horizontal, -32)
         }
@@ -406,7 +413,7 @@ private struct BurstRow: View {
 
 struct ConfirmDelete: View {
     @Environment(AppModel.self) private var model
-    let ids: [String]; let held: Int
+    let ids: [String]; let held: Int; let plan: BurstPlan
     var body: some View {
         let chosen = Set(ids)
         let favorites = ids.count { model.byID[$0]?.favorite == true }
@@ -423,7 +430,8 @@ struct ConfirmDelete: View {
                 } else { Text("Die Dateien wandern in den Papierkorb dieses Macs.") }
                 Text("Zusammen \(Fmt.bytes(model.bytes(ids))).")
                 if videos > 0 { warn("Darunter \(videos == 1 ? "ist 1 Video" : "sind \(Fmt.n(videos)) Videos").") }
-                if held > 0 { Text("\(Fmt.n(held)) \(held == 1 ? "Serienbild bleibt" : "Serienbilder bleiben") in der Ablage, weil die \(held == 1 ? "Serie" : "Serien") erst zum Teil dort \(held == 1 ? "liegt" : "liegen").") }
+                if held > 0 { Text("\(Fmt.n(held)) \(held == 1 ? "Serienbild bleibt" : "Serienbilder bleiben") in der Ablage, damit deine behaltenen Bilder aus \(held == 1 ? "der Serie" : "den Serien") nicht mit verschwinden.") }
+                if !plan.probe.isEmpty, PhotosLibrary.partlyWorks == nil { probe }
                 let odd = model.suspects.count { chosen.contains($0) }
                 if odd > 0 { warn("\(Fmt.pictures(odd)) davon \(odd == 1 ? "liegt" : "liegen") vielleicht nur hier, weil du \(odd == 1 ? "es" : "sie") vergrößert hast. Sieh in der Ablage nach.") }
                 if favorites > 0 { warn("Darunter \(favorites == 1 ? "ist 1 Favorit" : "sind \(Fmt.n(favorites)) Favoriten").") }
@@ -435,6 +443,14 @@ struct ConfirmDelete: View {
                 Button(model.deleting ? "Wird gelöscht" : "\(Fmt.n(ids.count)) löschen") { Task { await model.deleteConfirmed(ids) } }.buttonStyle(PultButton(role: .danger)).disabled(model.deleting || ids.isEmpty)
             }.padding(.top, 24)
         }.padding(26).frame(width: 490).background(Ink.pane).foregroundStyle(Ink.text).interactiveDismissDisabled(model.deleting)
+    }
+    /// Der erste Versuch dieser Art auf diesem Mac: eine Serie allein, mit einer Zahl zum Vergleichen
+    private var probe: some View {
+        let n = plan.probe.count, one = n == 1 ? "nur ein Foto" : "genau \(Fmt.n(n)) Fotos"
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(ids.count > n ? "macOS fragt diesmal zweimal" : "Vergleiche gleich die Zahl").fontWeight(.semibold)
+            Text("Lichtpult löscht zum ersten Mal nur einen Teil einer Serie und \(ids.count > n ? "beginnt mit einer einzigen" : "prüft danach das Ergebnis"). Die \(ids.count > n ? "erste " : "")Nachfrage muss **\(one)** nennen. Steht dort eine andere Zahl, brich ab, dann ist nichts gelöscht.")
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8))
     }
     private func warn(_ t: String) -> some View { Label(t, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Ink.grease) }
 }

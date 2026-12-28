@@ -51,7 +51,7 @@ struct RootView: View {
         .foregroundStyle(Ink.text).tint(Ink.accent)
         .sheet(isPresented: $model.explaining) { HowItLearns() }
         .sheet(isPresented: $model.confirming) { let held = model.heldBack, skip = Set(held)
-            ConfirmDelete(ids: model.out.filter { !skip.contains($0) }, held: held.count) }
+            ConfirmDelete(ids: model.out.filter { !skip.contains($0) }, held: held.count, plan: model.burstPlan) }
     }
     @ViewBuilder private var content: some View {
         switch model.section {

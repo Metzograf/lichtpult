@@ -79,7 +79,8 @@ final class KitTests: XCTestCase {
         func list() async throws -> [Item] { items }
         func bytes(of id: String) -> Int64 { 1 }
         func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage { .init(image: nil, inCloud: true) }
-        func moveToTrash(_ ids: [String]) async throws -> Set<String> { XCTFail("Ein Scan darf nie löschen"); return [] }
+        func moveToTrash(_ ids: [String]) async throws -> TrashResult { XCTFail("Ein Scan darf nie löschen"); return TrashResult(gone: []) }
+        func bursts(_ keys: Set<String>) -> [String: BurstState] { [:] }
         func favorites(among ids: [String]) -> Set<String> { [] }
         func replaced(among items: [Item]) -> [String] { [] }
     }
@@ -173,6 +174,17 @@ final class KitTests: XCTestCase {
         var v = VectorIndex(); for n in 0..<3000 { v.set("\(n)", vec(Float(n % 7) + 1, Float(n % 5))) }
         let q = [vec(1, 2), vec(3, 1)], p = v.products(rows: Array(0..<3000), transposed: VectorMath.transposed(q, dim: 768), count: 2)
         v.set("q", q[1]); XCTAssertEqual(p[2999 * 2 + 1], v.similarity("2999", "q")!, accuracy: 1e-5)
+    }
+    func testBurstNeverTakesUnchosenPhotos() {
+        let s = BurstState(members: ["a", "b", "c", "d"], leads: ["a"], picked: false)
+        XCTAssertEqual(s.deletable(["b", "c"]), ["b", "c"]); XCTAssertEqual(s.deletable(["a", "b"]), ["b"]); XCTAssertEqual(s.deletable(["a"]), [])
+        XCTAssertEqual(s.deletable(["a", "b", "c", "d", "x"]), s.members); XCTAssertEqual(s.deletable(["b"], partly: false), [])
+        var p = s; p.picked = true; XCTAssertEqual(p.deletable(["b"]), []); XCTAssertEqual(p.deletable(p.members), p.members)
+        p = s; p.leads = []; XCTAssertEqual(p.deletable(["b"]), []); p.leads = ["a", "b"]; XCTAssertEqual(p.deletable(["c"]), [])
+        let t = BurstState(members: ["t1", "t2", "t3"], leads: ["t1"], picked: false), w = BurstState(members: ["w1", "w2"], leads: ["w1"], picked: false)
+        let key = { (i: String) -> String? in i == "frei" ? nil : i == "fremd" ? "?" : i.hasPrefix("t") ? "t" : i.hasPrefix("w") ? "w" : "s" }
+        let plan = BurstPlan(["frei", "fremd", "a", "b", "c", "t2", "w1", "w2"], burst: key, states: ["s": s, "t": t, "w": w])
+        XCTAssertEqual(plan.blocked, ["fremd", "a"]); XCTAssertEqual(plan.partial, ["b", "c", "t2"]); XCTAssertEqual(plan.probe, ["t2"]); XCTAssertEqual(plan.siblings, ["a", "d", "t1", "t3"])
     }
     func testMotifListIsConsistent() {
         XCTAssertEqual(Set(Motif.all.map(\.id)).count, Motif.all.count)
