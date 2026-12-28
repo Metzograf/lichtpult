@@ -210,20 +210,23 @@ final class AppModel {
 
     // MARK: Scan
 
-    func scan() {
+    /// `tell`: Wer selbst auf den Knopf drückt, bekommt am Ende gesagt, was dabei herauskam.
+    func scan(tell: Bool = false) {
         guard let source, let store, !scanning else { return }
         scanning = true; scanError = nil; recent = []
         let scanner = PhotoScanner(source: source, store: store, siglip: siglip, network: network)
         let known = byID, have = Set(clip.ids), run = generation
         scanTask = Task {
+            var finished = false
             do {
                 try await Task.detached(priority: .userInitiated) { [self] in
                     try await scanner.run(known: known, withSiglip: have, gone: { ids in await self.dropped(ids, run) },
                                           update: { b, p in await self.absorb(b, p, run) })
-                }.valueWithCancellation()
+                }.valueWithCancellation(); finished = true
             } catch is CancellationError {} catch { if run == generation { scanError = error.localizedDescription } }
             guard run == generation else { return }
             scanning = false; derive(after: 0)
+            if tell, finished { let n = byID.keys.count { known[$0] == nil }; notice = n == 0 ? "Keine neuen Bilder" : n == 1 ? "1 neues Bild" : "\(Fmt.n(n)) neue Bilder" }
         }
     }
     func pause() { scanTask?.cancel() }

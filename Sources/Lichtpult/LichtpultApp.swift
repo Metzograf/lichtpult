@@ -18,7 +18,7 @@ struct LichtpultApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Ordner öffnen …") { model.chooseFolder() }.keyboardShortcut("o")
                 Button("Fotos-Mediathek öffnen") { Task { await model.openPhotos() } }
-                Button("Erneut scannen") { model.scan() }.keyboardShortcut("r").disabled(model.scanning || model.source == nil)
+                Button("Neue Bilder suchen") { model.scan(tell: true) }.keyboardShortcut("r").disabled(model.scanning || model.source == nil)
             }
             CommandMenu("Gehe zu") {
                 Button("Übersicht") { model.section = .overview }.keyboardShortcut("1")

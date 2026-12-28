@@ -172,6 +172,14 @@ enum Snapshots {
                 let r = await m.search("Eule"); print("NEU INSTALLIERT:", m.installed[b.id] != nil, m.modelError ?? "", "Suche:", r.first ?? "-")
             }
         }
+        do {   // „Neue suchen“ meldet, was dazukam
+            m.scan(tell: true); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }; print("SUCHEN ohne Neues:", m.notice ?? "-"); m.section = .overview; await shot("hell-30-suchen")
+            let root = env["LICHTPULT_ORDNER"]!, a = m.items.first { $0.kind == .photo }!.id, b = root + "/neu_dazu.jpg", marks = m.marks.count
+            if a.hasPrefix(root + "/"), FileManager.default.fileExists(atPath: root + "/.lichtpult-testordner") {
+                try? FileManager.default.copyItem(atPath: a, toPath: b); m.scan(tell: true); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }
+                print("SUCHEN mit Neuem:", m.notice ?? "-", "da:", m.byID[b] != nil, "Marken gleich:", m.marks.count == marks); try? FileManager.default.removeItem(atPath: b); m.scan(); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }
+            }
+        }
         // Löschweg einmal echt durchspielen, nur im Testordner.
         // Die Markerdatei legt nur die Werkbank an. Ohne sie wird nichts gelöscht.
         let root = env["LICHTPULT_ORDNER"]!

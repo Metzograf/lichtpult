@@ -77,7 +77,7 @@ struct ScanStatus: View {
                 HStack {
                     Text(model.scanError == nil ? "\(Fmt.n(model.items.count)) Objekte" : "Scan abgebrochen").monospacedDigit()
                     Spacer()
-                    Button(p.done < p.total ? "Fortsetzen" : "Neu prüfen") { model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
+                    Button(p.done < p.total ? "Fortsetzen" : "Neue suchen") { model.scan(tell: true) }.buttonStyle(.plain).foregroundStyle(Ink.accent).help("Sucht neue Bilder in deiner Mediathek. Gelöscht wird dabei nichts.")
                 }
                 if let e = model.scanError { Text(e).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
                 let missing = model.source?.isPhotosLibrary == true ? model.items.count { $0.needsBetterPreview } : 0
