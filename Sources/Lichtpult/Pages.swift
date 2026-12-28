@@ -38,6 +38,7 @@ struct Overview: View {
         for f in Finding.allCases where f.isDefect { if let i = model.findings[f], !i.isEmpty { r.append(.init(title: f.title, ids: i, count: Fmt.pictures(i.count), target: .finding(f))) } }
         if !model.series.isEmpty { r.append(.init(title: "Strecken", ids: model.series.flatMap(\.ids), count: "\(Fmt.n(model.series.count)) Strecken", target: .series)) }
         if !model.duplicates.isEmpty { r.append(.init(title: "Duplikate", ids: model.duplicates.flatMap(\.ids), count: "\(Fmt.n(model.duplicates.count)) Gruppen", target: .duplicates)) }
+        if !model.purpose.motif.isEmpty { r.append(.init(title: "Zweckfotos", ids: model.purpose.occasions.flatMap(\.ids), count: Fmt.pictures(model.purpose.motif.count), target: .purpose)) }
         for f in [Finding.bigVideo, .screenshot, .document] { if let i = model.findings[f], !i.isEmpty { r.append(.init(title: f.title, ids: i, count: f == .bigVideo ? "\(Fmt.n(i.count)) Videos" : Fmt.pictures(i.count), target: .finding(f))) } }
         return r
     }

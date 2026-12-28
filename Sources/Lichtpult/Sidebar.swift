@@ -22,8 +22,11 @@ struct Sidebar: View {
                     head("Mehrfach fotografiert")
                     row(.series, "Strecken", "square.stack.3d.down.right", model.series.count)
                     row(.duplicates, "Duplikate", "square.on.square", model.duplicates.count)
+                    head("Nur zum Merken")
+                    row(.purpose, "Zweckfotos", "pin", model.purpose.motif.count)
+                    ForEach([Finding.document, .screenshot]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
                     head("Braucht viel Platz")
-                    ForEach([Finding.bigVideo, .screenshot, .document]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
+                    ForEach([Finding.bigVideo]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
                 }.padding(.horizontal, 10)
             }.scrollIndicators(.never)
             ScanStatus()

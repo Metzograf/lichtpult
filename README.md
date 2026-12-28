@@ -10,6 +10,9 @@ Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
 - **Strecken und Duplikate:** 768-stellige Bildvektoren aus Apples Vision-Framework.
 - **Suche:** SigLIP 2 als Core-ML-Modell (Apache 2.0), feste Version mit Prüfsumme. Base oder So400m, wählbar in den
   Einstellungen (`Models.swift`). Jedes Modell hat eigene Vektoren in der Datenbank, ein Wechsel überschreibt nichts.
+- **Zweckfotos:** 34 Motive (`Purpose.swift`), je ein paar Beschreibungen, verglichen mit den Suchvektoren. Ein Motiv muss
+  deutlich besser passen als jede Erinnerungsbeschreibung. Favoriten, Gesichter und Bilder innerhalb der Nachweisfrist
+  fehlen immer. Entscheidungen stehen als Vektoren in der Tabelle `lessons` und verschieben Grenzfälle.
 - **Daten:** `~/Library/Application Support/Lichtpult`, SQLite. Bilder werden nicht kopiert.
 
 ## Löschen
@@ -20,5 +23,7 @@ Fotos-Mediathek fragt macOS danach noch einmal; die Bilder bleiben bis zu 30 Tag
     swift test
     .build/release/lichtpult-werkbank erzeugen /tmp/bilder
     .build/release/lichtpult-werkbank messen /tmp/bilder
+    .build/release/lichtpult-werkbank zweckbilder /tmp/bilder
+    .build/release/lichtpult-werkbank zweckstatistik <Kopie der Datenbank>
     PRUEFSTAND=1 scripts/bauen.sh
     LICHTPULT_ABLAGE=/tmp/ablage LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult

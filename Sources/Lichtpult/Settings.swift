@@ -53,6 +53,16 @@ struct SettingsView: View {
                     slider("Ähnlichkeit", $model.tuning.duplicates, 0.94...0.995, "Sehr ähnlich", "Praktisch gleich")
                 }
 
+                block("Zweckfotos", "\(Fmt.pictures(model.purpose.motif.count)) sind gerade vorgeschlagen. Motive mit einer Frist erscheinen erst, wenn sie als Nachweis kaum noch gebraucht werden.") {
+                    slider("Strenge", $model.purposeOptions.strictness, 0...1, "Nur klare Fälle", "Auch Grenzfälle")
+                    MotifPicker()
+                    HStack {
+                        Text(model.lessons.isEmpty ? "Noch nichts gelernt. Was du bei Zweckfotos behältst oder ablegst, verbessert die nächsten Vorschläge." : "Gelernt aus \(Fmt.n(model.lessons.count)) \(model.lessons.count == 1 ? "Entscheidung" : "Entscheidungen"). Gespeichert sind nur Vektoren, auch von gelöschten Bildern.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Gelerntes vergessen") { model.forgetLessons() }.buttonStyle(PultButton()).disabled(model.lessons.isEmpty)
+                    }
+                }
+
                 block("Große Videos", "\(Fmt.n(model.findings[.bigVideo]?.count ?? 0)) Videos liegen darüber.") {
                     line("Anzeigen ab") {
                         Picker("", selection: $model.tuning.bigVideo) {
@@ -76,8 +86,8 @@ struct SettingsView: View {
 
                 HStack {
                     Spacer()
-                    Button("Erkennung auf Standard zurücksetzen") { model.tuning = .init(); model.strictness = 0.5 }
-                        .buttonStyle(PultButton()).disabled(model.tuning == .init() && model.strictness == 0.5)
+                    Button("Erkennung auf Standard zurücksetzen") { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
+                        .buttonStyle(PultButton()).disabled(model.tuning == .init() && model.strictness == 0.5 && model.purposeOptions == .init())
                 }.padding(.top, 20).overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
             }
             .frame(maxWidth: 860, alignment: .leading).padding(.horizontal, 32).padding(.bottom, 40)

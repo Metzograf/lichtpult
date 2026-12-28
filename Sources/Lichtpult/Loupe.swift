@@ -87,8 +87,11 @@ struct LoupeView: View {
                     }.padding(.top, 24)
                     if m.analyzedPixels < 300 { Text("Es lag nur eine Minivorschau vor. Die Schärfe wurde deshalb nicht bewertet.").font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }
                 }
+                if let p = model.purpose.motif[item.id].flatMap(Motif.named) {
+                    VStack(alignment: .leading, spacing: 4) { Text("Zweckfoto: \(p.title)").font(.rowStrong); Text("Wahrscheinlich nur zum Merken aufgenommen.").font(.row).foregroundStyle(Ink.muted) }.padding(.top, 24)
+                }
                 if !similar.isEmpty {
-                    Text("Ähnliche Bilder").font(.rowStrong).padding(.top, 28).padding(.bottom, 10)
+                    HStack { Text("Ähnliche Bilder").font(.rowStrong); Spacer(); Button("Alle zeigen") { model.showAlike([item.id], title: "Bild vom \(Fmt.day(item.created))") }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }.padding(.top, 28).padding(.bottom, 10)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
                         ForEach(similar, id: \.self) { s in
                             Button { model.show(s, in: [item.id] + similar) } label: { Thumb(id: s, edge: 160).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 2)).overlay { Drawn(shape: GreaseCross(seed: s), on: model.isOut(s), color: Ink.grease, width: 3) } }

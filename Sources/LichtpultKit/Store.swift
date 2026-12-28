@@ -19,6 +19,7 @@ public final class Store: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS vectors(id TEXT, kind TEXT, data BLOB NOT NULL, PRIMARY KEY(id, kind));
         CREATE TABLE IF NOT EXISTS marks(id TEXT PRIMARY KEY, mark TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS deletions(at REAL NOT NULL, count INTEGER NOT NULL, bytes INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS lessons(id TEXT, kind TEXT, keep INTEGER NOT NULL, at REAL NOT NULL, data BLOB NOT NULL, PRIMARY KEY(id, kind));
         """)
     }
     deinit { sqlite3_close_v2(db) }
@@ -72,6 +73,7 @@ public final class Store: @unchecked Sendable {
                     if let before, before.modified != item.modified {
                         try run("DELETE FROM marks WHERE id=? AND mark='out'", { self.text($0, 1, item.id) })
                         try run("DELETE FROM vectors WHERE id=?", { self.text($0, 1, item.id) })
+                        try run("DELETE FROM lessons WHERE id=?", { self.text($0, 1, item.id) })
                     }
                 }
                 try run("INSERT OR REPLACE INTO items VALUES(?,?)", { self.text($0, 1, item.id); self.blob($0, 2, d) })
@@ -122,6 +124,27 @@ public final class Store: @unchecked Sendable {
         })
         return d
     }
+
+    /// Entscheidungen zu Zweckfotos. Sie bleiben auch nach dem Löschen eines Bildes, sonst wäre das Gelernte gleich wieder weg.
+    public func learn(_ new: [Lesson], forget: [String] = [], kind: VectorKind, at: Date = Date()) throws {
+        try transaction {
+            for id in forget { try run("DELETE FROM lessons WHERE id=?", { self.text($0, 1, id) }) }
+            for l in new {
+                let raw = l.vector.withUnsafeBytes { Data($0) }
+                try run("INSERT OR REPLACE INTO lessons VALUES(?,?,?,?,?)", { self.text($0, 1, l.id); self.text($0, 2, kind.rawValue); sqlite3_bind_int64($0, 3, l.keep ? 1 : 0); sqlite3_bind_double($0, 4, at.timeIntervalSince1970); self.blob($0, 5, raw) })
+            }
+        }
+    }
+    /// Die jüngsten Entscheidungen für ein Modell
+    public func lessons(_ kind: VectorKind, limit: Int = 800) throws -> [Lesson] {
+        lock.lock(); defer { lock.unlock() }
+        var out: [Lesson] = []
+        try run("SELECT id, keep, data FROM lessons WHERE kind=? ORDER BY at DESC LIMIT ?", { self.text($0, 1, kind.rawValue); sqlite3_bind_int64($0, 2, Int64(limit)) }, row: { s in
+            out.append(Lesson(id: String(cString: sqlite3_column_text(s, 0)), keep: sqlite3_column_int64(s, 1) == 1, vector: self.column(s, 2).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }))
+        })
+        return out
+    }
+    public func forgetLessons() throws { lock.lock(); defer { lock.unlock() }; try exec("DELETE FROM lessons") }
 
     public func marks() throws -> [String: String] {
         lock.lock(); defer { lock.unlock() }

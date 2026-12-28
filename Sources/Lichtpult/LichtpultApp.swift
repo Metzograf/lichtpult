@@ -23,6 +23,7 @@ struct LichtpultApp: App {
             CommandMenu("Gehe zu") {
                 Button("Übersicht") { model.section = .overview }.keyboardShortcut("1")
                 Button("Strecken") { model.section = .series }.keyboardShortcut("2")
+                Button("Zweckfotos") { model.section = .purpose }.keyboardShortcut("4")
                 Button("Suche") { model.section = .search }.keyboardShortcut("f")
                 Button("Ablage") { model.section = .tray }.keyboardShortcut("3")
             }
@@ -60,6 +61,8 @@ struct RootView: View {
         case .month(let d): MonthView(month: d).id(d)
         case .tray: TrayView()
         case .settings: SettingsView()
+        case .purpose: PurposeView()
+        case .alike: AlikeView()
         }
     }
 }

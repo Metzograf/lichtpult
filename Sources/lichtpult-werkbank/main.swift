@@ -7,7 +7,7 @@ import LichtpultKit
 import UniformTypeIdentifiers
 
 let args = CommandLine.arguments
-guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche", "bestand"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>, bestand <Kopie der Datenbank>"); exit(2) }
+guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche", "bestand", "zweckstatistik", "zweckbilder"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>, bestand <Kopie der Datenbank>"); exit(2) }
 let folder = URL(fileURLWithPath: args[2])
 let ctx = CIContext()
 
@@ -56,6 +56,10 @@ if args[1] == "last" {
         var o = Grouping.Options(); o.gap = gap; o.seriesSimilarity = sim
         let g = Grouping.series(items, v, o); print("Abstand \(Int(gap)) s, Ähnlichkeit \(sim):", g.count, "Strecken,", g.reduce(0) { $0 + $1.ids.count }, "Bilder")
     }
+} else if args[1] == "zweckstatistik" {
+    try purposeStatistics(folder, modelFolder)
+} else if args[1] == "zweckbilder" {
+    drawPurposeImages()
 } else if args[1] == "erzeugen" {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data().write(to: folder.appending(path: ".lichtpult-testordner"))

@@ -129,4 +129,54 @@ final class KitTests: XCTestCase {
         v.remove("a"); v.remove("fehlt"); XCTAssertNil(v.vector("a")); XCTAssertEqual(v.vector("b"), vec(0, 1)); XCTAssertEqual(v.vector("c"), vec(1, 1))
         v.remove("b"); v.remove("c"); XCTAssertEqual(v.count, 0); XCTAssertTrue(v.data.isEmpty)
     }
+
+    // Künstliche Texte: jedes Motiv bekommt eine eigene Achse, Erinnerungen teilen sich Achse 700.
+    private func axis(_ parts: [Int: Float]) -> [Float] { var v = [Float](repeating: 0, count: 768); for (i, x) in parts { v[i] = x }; return VectorMath.normalized(v) }
+    private var texts: PurposeTexts {
+        PurposeTexts(dim: 768) { p in self.axis([Motif.all.firstIndex { $0.prompts.contains(p) } ?? 700: 1]) }
+    }
+    private func at(_ id: String) -> Int { Motif.all.firstIndex { $0.id == id }! }
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testPurposeStacksOccasionsAndProtects() {
+        let car = at("mietwagen"), plate = at("kennzeichen"), old = now.timeIntervalSince1970 - 86400 * 800
+        var v = VectorIndex()
+        var items = [item("a", old), item("b", old + 60), item("k", old + 120), item("schwach", old + 180), item("fav", old + 200, fav: true), item("gesicht", old + 210) { $0.faces = 1 },
+                     item("einzeln", old + 90000), item("neu", now.timeIntervalSince1970 - 86400 * 100), item("strand", old + 100), item("aus", old + 5)]
+        for i in items { v.set(i.id, axis([car: 0.5, 700: 0.1, 701: 0.8])) }
+        v.set("k", axis([plate: 0.5, 701: 0.8])); v.set("schwach", axis([car: 0.515, 700: 0.5, 701: 0.7])); v.set("strand", axis([car: 0.3, 700: 0.6])); v.set("aus", axis([at("essen"): 1]))
+        items.append(item("ohneVektor", old + 30))
+        let r = Purpose.find(items.shuffled(), v, texts, now: now)
+        XCTAssertEqual(r.occasions.map(\.ids), [["a", "b", "k", "schwach"], ["einzeln"]])
+        XCTAssertEqual(r.occasions[0].motif, "mietwagen"); XCTAssertNotNil(r.occasions[1].year); XCTAssertEqual(r.held, ["neu"])
+        XCTAssertNil(Purpose.find(items, v, texts, keep: ["einzeln"], now: now).motif["einzeln"])
+        XCTAssertNotNil(Purpose.find(items, v, texts, keep: ["einzeln"], pinned: ["einzeln"], now: now).motif["einzeln"])
+        var o = Purpose.Options(); o.enabled = ["essen"]; XCTAssertEqual(Purpose.find(items, v, texts, o, now: now).motif, ["aus": "essen"])
+    }
+    func testLessonsMoveBorderlineOnly() {
+        let car = at("mietwagen"), old = now.timeIntervalSince1970 - 86400 * 800; var v = VectorIndex()
+        let border = axis([car: 0.51, 700: 0.50, 702: 0.7]), clear = axis([car: 0.6, 700: 0.55, 702: 0.55]), memory = axis([car: 0.50, 700: 0.51, 702: 0.7])
+        let items = [item("grenze", old), item("klar", old + 90000), item("erinnerung", old + 190000)]
+        v.set("grenze", border); v.set("klar", clear); v.set("erinnerung", memory)
+        func ids(_ l: [Lesson]) -> Set<String> { Set(Purpose.find(items, v, texts, lessons: l, now: now).motif.keys) }
+        XCTAssertEqual(ids([]), ["klar"])
+        XCTAssertEqual(ids([Lesson(id: "x", keep: false, vector: border)]), ["klar", "grenze"])   // eine Erinnerung kommt nie dazu
+        XCTAssertEqual(ids([Lesson(id: "y", keep: true, vector: clear)]), [])
+        XCTAssertEqual(ids([Lesson(id: "klar", keep: true, vector: clear)]), ["klar"])            // nicht aus sich selbst lernen
+    }
+    func testLessonsSurviveDeletionAndMatrixMatchesDotProduct() throws {
+        let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
+        do { let s = try Store(url: u); try s.save([(item("a"), [.siglip: vec(1, 0)])]); try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0)), Lesson(id: "b", keep: true, vector: vec(0, 1))], kind: .siglip); try s.forget(["a"]) }
+        let s = try Store(url: u)
+        XCTAssertEqual(Set(try s.lessons(.siglip).map(\.id)), ["a", "b"]); XCTAssertTrue(try s.lessons(.so400m).isEmpty)
+        try s.learn([], forget: ["b"], kind: .siglip); XCTAssertEqual(try s.lessons(.siglip).map(\.keep), [false]); try s.forgetLessons(); XCTAssertTrue(try s.lessons(.siglip).isEmpty)
+        var v = VectorIndex(); for n in 0..<3000 { v.set("\(n)", vec(Float(n % 7) + 1, Float(n % 5))) }
+        let q = [vec(1, 2), vec(3, 1)], p = v.products(rows: Array(0..<3000), transposed: VectorMath.transposed(q, dim: 768), count: 2)
+        v.set("q", q[1]); XCTAssertEqual(p[2999 * 2 + 1], v.similarity("2999", "q")!, accuracy: 1e-5)
+    }
+    func testMotifListIsConsistent() {
+        XCTAssertEqual(Set(Motif.all.map(\.id)).count, Motif.all.count)
+        let p = Motif.all.flatMap(\.prompts) + Motif.memories; XCTAssertEqual(Set(p).count, p.count)
+        XCTAssertTrue(Motif.all.allSatisfy { $0.holdMonths >= 1 && !$0.prompts.isEmpty })
+    }
 }

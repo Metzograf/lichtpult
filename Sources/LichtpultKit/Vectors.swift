@@ -11,6 +11,17 @@ public enum VectorMath {
         vDSP_vsmul(v, 1, &s, &out, 1, vDSP_Length(v.count))
         return out
     }
+    /// Zeilen zu Spalten, für Matrixprodukte
+    static func transposed(_ rows: [[Float]], dim: Int) -> [Float] {
+        var out = [Float](repeating: 0, count: rows.count * dim)
+        vDSP_mtrans(rows.flatMap { $0 }, 1, &out, 1, vDSP_Length(dim), vDSP_Length(rows.count))
+        return out
+    }
+    public static func center(_ v: [[Float]]) -> [Float] {
+        guard var sum = v.first else { return [] }
+        for x in v.dropFirst() { vDSP_vadd(sum, 1, x, 1, &sum, 1, vDSP_Length(sum.count)) }
+        return normalized(sum)
+    }
 }
 
 /// Alle Vektoren am Stück im Speicher. Bei 25.000 Bildern sind das rund 75 MB.
@@ -57,6 +68,20 @@ public struct VectorIndex: Sendable {
         vDSP_mmul(data, 1, q, 1, &out, 1, vDSP_Length(count), 1, vDSP_Length(dim))
         return out.indices.lazy.filter { ids[$0] != excluding }
             .sorted { out[$0] > out[$1] }.prefix(limit).map { (ids[$0], out[$0]) }
+    }
+
+    /// Ähnlichkeit der angegebenen Zeilen zu `count` Vektoren, zeilenweise hintereinander.
+    func products(rows: [Int], transposed q: [Float], count k: Int) -> [Float] {
+        var out = [Float](repeating: 0, count: rows.count * k)
+        guard k > 0, !rows.isEmpty else { return out }
+        let block = 2048
+        for start in stride(from: 0, to: rows.count, by: block) {
+            let part = rows[start..<min(rows.count, start + block)]
+            var m = [Float](); m.reserveCapacity(part.count * dim)
+            for r in part { m.append(contentsOf: data[r * dim..<(r + 1) * dim]) }
+            out.withUnsafeMutableBufferPointer { o in vDSP_mmul(m, 1, q, 1, o.baseAddress! + start * k, 1, vDSP_Length(part.count), vDSP_Length(k), vDSP_Length(dim)) }
+        }
+        return out
     }
 
     /// Alle Paare über der Schwelle, blockweise als Matrixprodukt.

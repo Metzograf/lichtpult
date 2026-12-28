@@ -4,7 +4,7 @@ import Photos
 import SwiftUI
 
 enum Section: Hashable {
-    case overview, finding(Finding), series, duplicates, search, month(Date), tray, settings
+    case overview, finding(Finding), series, duplicates, search, month(Date), tray, settings, purpose, alike
 }
 
 extension Finding {
@@ -84,6 +84,19 @@ final class AppModel {
     var modelError: String?
     private(set) var searchable = 0
 
+    // Zweckfotos
+    private(set) var purpose = PurposeResult()
+    private(set) var purposeReady = false
+    private(set) var lessons: [Lesson] = []
+    var purposeOptions = UserDefaults.standard.data(forKey: "zweckfotos").flatMap { try? JSONDecoder().decode(Purpose.Options.self, from: $0) } ?? .init() {
+        didSet { if purposeOptions != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(purposeOptions), forKey: "zweckfotos"); refreshPurpose(after: 0.2) } }
+    }
+    struct Alike { var title = "", seed: [String] = [], center: [Float] = [], ids: [String] = [], faces = false; var from: Section = .purpose }
+    private(set) var alike = Alike()
+    var alikeReach = 0.4 { didSet { if alikeReach != oldValue { fillAlike() } } }
+    @ObservationIgnored private var purposeTexts: PurposeTexts?
+    @ObservationIgnored private var purposeTask: Task<Void, Never>?
+
     private(set) var source: (any PhotoSource)?
     private var store: Store?
     @ObservationIgnored private var vision = VectorIndex()
@@ -146,12 +159,13 @@ final class AppModel {
         findings = [:]; series = []; duplicates = []; months = []; scanError = nil
         source = s; phase = .ready; section = .overview
         items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil
+        purposeTask?.cancel(); purpose = .init(); purposeReady = false; lessons = []; alike = .init()
         thumbs.removeAllObjects()
         do {
             let st = try Store(url: Self.support.appending(path: "\(db).sqlite"))
             store = st
             items = try st.items(); marks = try st.marks().compactMapValues(Mark.init)
-            vision = try st.vectors(.vision); clip = try st.vectors(activeModel.kind, dim: activeModel.dimensions); deleted = try st.deleted()
+            vision = try st.vectors(.vision); clip = try st.vectors(activeModel.kind, dim: activeModel.dimensions); deleted = try st.deleted(); lessons = try st.lessons(activeModel.kind)
         } catch { store = nil; reindex(); scanError = error.localizedDescription; return }
         reindex(); derive(after: 0)
         let run = generation
@@ -226,6 +240,7 @@ final class AppModel {
             findings = r.findings; series = r.series; months = r.months
             if full { duplicates = r.duplicates }
             deriveTask = nil
+            refreshPurpose()
         }
     }
 
@@ -248,6 +263,7 @@ final class AppModel {
 
     private func set(_ c: [String: Mark?], undoable: Bool = true) {
         guard !c.isEmpty else { return }
+        learn(c)
         if undoable { undoStack.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, marks[$0]) })) }
         for (id, m) in c { marks[id] = m }
         do { try store?.setMarks(c.mapValues { $0?.rawValue }) } catch { scanError = error.localizedDescription }
@@ -339,6 +355,70 @@ final class AppModel {
         if resume { scan() }
     }
 
+    // MARK: Zweckfotos
+
+    /// Ordnet neu zu, ohne Bilder noch einmal anzufassen. Was du gerade bearbeitest, bleibt dabei an seinem Platz.
+    func refreshPurpose(after delay: Double = 0) {
+        guard let texts = purposeTexts else { return }
+        purposeTask?.cancel()
+        purposeTask = Task {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if Task.isCancelled { return }
+            let items = items, index = clip, lessons = lessons, options = purposeOptions
+            let keep = Set(marks.filter { $0.value == .keep }.keys), shown = purpose.motif, staying = section == .purpose && purposeSeen
+            let pinned = Set(shown.keys.filter { isOut($0) || (staying && keep.contains($0)) })
+            let r = await Task.detached(priority: .userInitiated) { Purpose.find(items, index, texts, lessons: lessons, keep: keep, pinned: pinned, options) }.value
+            if Task.isCancelled { return }
+            purpose = r; purposeReady = true; purposeSeen = section == .purpose
+        }
+    }
+    /// Erst beim erneuten Öffnen der Seite verschwinden die behaltenen Bilder.
+    @ObservationIgnored private var purposeSeen = false
+    func leavePurpose() { purposeSeen = false }
+
+    private func loadPurposeTexts() async {
+        guard let s = siglip, purposeTexts == nil else { return }
+        let m = activeModel
+        do {
+            let t = try await Task.detached(priority: .utility) { try PurposeTexts(dim: m.dimensions) { try s.embed(text: $0) } }.value
+            if activeModel == m { purposeTexts = t; refreshPurpose() }
+        } catch { modelError = error.localizedDescription }
+    }
+
+    /// Gelernt wird nur aus Bildern, die als Zweckfoto oder unter „Mehr davon“ zu sehen waren.
+    private func learn(_ c: [String: Mark?]) {
+        let known = Set(lessons.map(\.id)), similar = section == .alike ? Set(alike.ids) : []
+        var new: [Lesson] = [], gone: [String] = []
+        for (id, m) in c where purpose.motif[id] != nil || similar.contains(id) || known.contains(id) {
+            if let m, let v = clip.vector(id) { new.append(Lesson(id: id, keep: m == .keep, vector: v)) } else if m == nil { gone.append(id) }
+        }
+        guard !new.isEmpty || !gone.isEmpty else { return }
+        let changed = Set(new.map(\.id) + gone)
+        lessons = Array((new + lessons.filter { !changed.contains($0.id) }).prefix(800))
+        do { try store?.learn(new, forget: gone, kind: activeModel.kind) } catch { scanError = error.localizedDescription }
+    }
+    func forgetLessons() {
+        do { try store?.forgetLessons(); lessons = []; notice = "Gelerntes vergessen"; refreshPurpose() } catch { scanError = error.localizedDescription }
+    }
+
+    func showAlike(_ ids: [String], title: String) {
+        let v = ids.compactMap(clip.vector)
+        guard !v.isEmpty else { notice = "Für dieses Bild gibt es noch keinen Vektor"; return }
+        alike = Alike(title: title, seed: ids, center: VectorMath.center(v), faces: ids.contains { (byID[$0]?.metrics?.faces ?? 0) > 0 }, from: section == .alike ? alike.from : section)
+        alikeReach = 0.4; fillAlike(); loupeID = nil; section = .alike
+    }
+    private func fillAlike() {
+        let limit = Float(0.90 - 0.20 * alikeReach), faces = alike.faces, seed = Set(alike.seed)
+        // Für Motive mit Nachweisfrist fehlt alles Jüngere, auch wenn es nur ungefähr passt.
+        let months = alike.seed.compactMap { purpose.motif[$0].flatMap(Motif.named)?.holdMonths }.max() ?? 0
+        let newest = Calendar.current.date(byAdding: .month, value: -months, to: Date())!
+        alike.ids = clip.nearest(to: alike.center, limit: 600).filter { hit in
+            guard let i = byID[hit.id], i.kind == .photo, !purpose.held.contains(i.id) || seed.contains(i.id) else { return false }
+            if seed.contains(i.id) { return true }
+            return hit.score > limit && (months == 0 || (i.created ?? .distantFuture) < newest) && !i.favorite && marks[i.id] != .keep && (faces || (i.metrics?.faces ?? 1) == 0)
+        }.map(\.id)
+    }
+
     // MARK: Vektorsuche
 
     func similar(to id: String, limit: Int = 12) -> [String] {
@@ -383,7 +463,7 @@ final class AppModel {
         guard siglip == nil, SigLIP.isInstalled(in: f) else { return }
         do {
             let s = try await Task.detached { try SigLIP(m, folder: f) }.value
-            if activeModel == m { siglip = s; modelError = nil }
+            if activeModel == m { siglip = s; modelError = nil; Task { await loadPurposeTexts() } }
         } catch { modelError = error.localizedDescription }
     }
 
@@ -395,6 +475,8 @@ final class AppModel {
         if activeModel != m {
             do { clip = try store?.vectors(m.kind, dim: m.dimensions) ?? VectorIndex(dim: m.dimensions) } catch { modelError = error.localizedDescription; scan(); return }
             activeModel = m; siglip = nil; searchable = clip.count
+            purposeTask?.cancel(); purposeTexts = nil; purpose = .init(); purposeReady = false
+            do { lessons = try store?.lessons(m.kind) ?? [] } catch { modelError = error.localizedDescription }
             UserDefaults.standard.set(m.id, forKey: "modell")
         }
         await loadModel(); scan()

@@ -59,6 +59,20 @@ enum Snapshots {
             m.loupeID = nil; m.section = .settings; await shot("\(look)-9-einstellungen")
             m.clearTray()
         }
+        if !m.purpose.occasions.isEmpty {
+            NSApp.appearance = NSAppearance(named: .aqua); let o = m.purpose.occasions[0]
+            for g in m.purpose.occasions { print("ZWECK:", g.motif, g.year ?? 0, g.ids.map { URL(fileURLWithPath: $0).lastPathComponent }) }
+            print("ZURÜCKGEHALTEN:", m.purpose.held.map { URL(fileURLWithPath: $0).lastPathComponent }.sorted())
+            m.section = .purpose; try? await Task.sleep(for: .seconds(1)); m.putOut(Array(o.ids.dropFirst())); m.keep(o.ids[0])
+            print("GELERNT:", m.lessons.count, "davon behalten", m.lessons.count { $0.keep }); await shot("hell-10-zweckfotos")
+            m.refreshPurpose(); try? await Task.sleep(for: .seconds(1)); print("BLEIBT STEHEN:", m.purpose.motif[o.ids[0]] != nil)
+            m.showAlike([o.ids[0]], title: "Test"); await shot("hell-11-mehr-davon"); print("MEHR DAVON:", m.alike.ids.count)
+            NSApp.appearance = NSAppearance(named: .darkAqua); m.section = .purpose; await shot("dunkel-10-zweckfotos")
+            print("BEHALTENES weg nach Rückkehr:", m.purpose.motif[o.ids[0]] == nil, "Ablage noch da:", o.ids.dropFirst().allSatisfy { m.purpose.motif[$0] != nil })
+            m.purposeOptions.enabled.remove(o.motif); try? await Task.sleep(for: .seconds(1.5)); print("MOTIV AUS:", !m.purpose.occasions.contains { $0.motif == o.motif }); m.purposeOptions = .init()
+            m.undo(); m.undo(); print("RÜCKGÄNGIG:", m.lessons.count, m.out.count); try? await Task.sleep(for: .seconds(1))
+            print("WIEDER DA:", o.ids.allSatisfy { m.purpose.motif[$0] != nil }); NSApp.appearance = NSAppearance(named: .aqua)
+        }
         let t0 = m.tuning, s0 = m.series.count; m.tuning.series = 0.95; m.tuning.gap = 30; try? await Task.sleep(for: .seconds(1.5))
         print("PARAMETER wirken:", s0, "->", m.series.count); m.tuning = t0; try? await Task.sleep(for: .seconds(1.5)); print("zurück:", m.series.count)
         if env["LICHTPULT_ABLAGE"] != nil {   // nur mit eigener Ablage, nie am echten Modell
