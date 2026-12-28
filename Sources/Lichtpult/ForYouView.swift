@@ -11,6 +11,7 @@ struct ForYouView: View {
             PageHead(title: "Für dich", note: ready
                      ? "Bilder, die du nach deinen bisherigen Entscheidungen wahrscheinlich nicht brauchst, die sichersten zuerst. Favoriten und Neues fehlen hier.\n\(Fmt.pictures(ids.count))\(ids.count == 500 ? " (die ersten)" : ""), \(Fmt.bytes(model.bytes(ids)))"
                      : "Lichtpult lernt hier, was du behältst und was wegkann.") {
+                Button { model.explaining = true } label: { Image(systemName: "info.circle") }.buttonStyle(PultButton()).help("So lernt Lichtpult").accessibilityLabel("So lernt Lichtpult")
                 if ready {
                     Toggle("Mit Gesichtern", isOn: $model.forYouFaces).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
                     HStack(spacing: 8) { Text("Mehr zeigen"); Slider(value: $model.forYouLimit, in: 0.55...0.95).frame(width: 90).labelsHidden().accessibilityLabel("Sicherheit"); Text("Nur sichere") }.font(.note).foregroundStyle(Ink.muted)
@@ -97,7 +98,11 @@ struct LearnSettings: View {
     var body: some View {
         @Bindable var model = model
         let groups = model.preferences.count, motifs = model.tasteMotifs
-        Toggle("Aus meinen Entscheidungen lernen", isOn: $model.learning).toggleStyle(.checkbox).font(.row)
+        HStack {
+            Toggle("Aus meinen Entscheidungen lernen", isOn: $model.learning).toggleStyle(.checkbox).font(.row)
+            Spacer()
+            Button { model.explaining = true } label: { Label("So lernt Lichtpult", systemImage: "info.circle") }.buttonStyle(PultButton())
+        }
         fact("Entscheidungen", "\(Fmt.n(model.decidedOut)) weg, \(Fmt.n(model.decidedKeep)) behalten")
         fact("Vorschläge unter „Für dich“", !model.learning ? "Aus" : taste)
         if !motifs.out.isEmpty { fact("Kommt bei dir eher weg", motifs.out.joined(separator: ", ")) }

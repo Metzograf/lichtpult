@@ -540,6 +540,23 @@ final class AppModel {
 
     var decidedOut: Int { decisions.values.count { !$0.keep && !$0.vector.isEmpty } }
     var decidedKeep: Int { decisions.values.count { $0.keep && !$0.vector.isEmpty } }
+    var decidedWeight: (out: Float, keep: Float) {
+        decisions.values.reduce(into: (out: 0, keep: 0)) { s, d in if !d.vector.isEmpty { if d.keep { s.keep += d.weight } else { s.out += d.weight } } }
+    }
+    func vector(_ id: String) -> [Float]? { clip.vector(id) }
+    /// Beispiele für die Erklärung: klar weg, klar behalten und unsicher im Wechsel
+    func tasteExamples() -> [String] {
+        let newest = Date().addingTimeInterval(-30 * 86400)
+        let keep = items.filter { tasteValues[$0.id] != nil && eligible($0, newest) }.sorted { (tasteValues[$0.id]!, $0.id) < (tasteValues[$1.id]!, $1.id) }.prefix(4).map(\.id)
+        let all = (0..<4).flatMap { n in [forYou.dropFirst(n).first, keep.dropFirst(n).first, questions.dropFirst(n).first].compactMap { $0 } }
+        var seen = Set<String>(); return all.filter { seen.insert($0).inserted }
+    }
+    /// Entschiedene Bilder, die es noch gibt, nach Ähnlichkeit des Motivs
+    func nearestDecided(_ id: String) -> [(id: String, keep: Bool)] {
+        decisions.values.compactMap { d in byID[d.item.id] == nil || d.item.id == id ? nil : clip.similarity(id, d.item.id).map { (d.item.id, d.keep, $0) } }
+            .sorted { $0.2 > $1.2 }.prefix(5).map { ($0.0, $0.1) }
+    }
+    var explaining = false
     /// Motive, bei denen deine Vorlieben am deutlichsten sind
     var tasteMotifs: (out: [String], keep: [String]) {
         var sum: [String: (Float, Int)] = [:]

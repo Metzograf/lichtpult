@@ -22,6 +22,17 @@ public struct Taste: Sendable {
     /// An zurückgehaltenen Tagen geprüft: Wie oft steht von zwei Bildern das richtige oben?
     public let quality: Double
     public var isUseful: Bool { quality >= Self.minimumQuality }
+    /// Deine Entscheidungen, bewertet von einem Modell, das den jeweiligen Tag nicht kannte
+    public struct Tested: Sendable, Equatable { public let value: Float, keep: Bool }
+    public let tested: [Tested]
+    /// Was den Wert eines Bildes bestimmt: positiv spricht für „weg“. Die Summe ergibt genau den Wert vor der Umrechnung in Prozent.
+    public struct Reason: Sendable { public let name: String, push: Float }
+    public func reasons(_ i: Item, _ v: [Float]) -> [Reason] {
+        guard v.count == mean.count else { return [] }
+        let r = Self.row(v[...], i, mean), n = v.count, p = (0..<6).map { weights[n + $0] * r[n + $0] }
+        return [Reason(name: "Motiv", push: Self.dot(Array(weights[..<n]), Array(r[..<n]))), Reason(name: "Schärfe", push: p[0]), Reason(name: "Bildwirkung", push: p[1]),
+                Reason(name: "Gesichter", push: p[2] + p[3]), Reason(name: "Helligkeit", push: p[4]), Reason(name: "Kontrast", push: p[5]), Reason(name: "Grundwert", push: bias)]
+    }
 
     /// Bewusst ohne Apples Gebrauchsfoto-Merkmal und ohne Datum: Beides würde Entscheidungen einer Sitzung auswendig lernen lassen.
     static func traits(_ i: Item) -> [Float] {
@@ -68,7 +79,8 @@ public struct Taste: Sendable {
         let checked = d.indices.filter { score[$0] != nil && !d[$0].implied }
         let q = auc(checked.map { score[$0]! }, checked.map { !d[$0].keep })
         let m = fit(Array(d.indices))
-        return Taste(weights: m.w, bias: m.b, mean: mean, out: out, keep: keep, quality: checked.count >= 30 ? q : 0)
+        return Taste(weights: m.w, bias: m.b, mean: mean, out: out, keep: keep, quality: checked.count >= 30 ? q : 0,
+                     tested: checked.map { Tested(value: 1 / (1 + exp(-score[$0]!)), keep: d[$0].keep) })
     }
 
     /// 0 = bleibt bestimmt, 1 = kommt bestimmt weg

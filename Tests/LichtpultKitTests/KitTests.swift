@@ -189,6 +189,9 @@ final class KitTests: XCTestCase {
         XCTAssertTrue(t.isUseful); XCTAssertGreaterThan(t.value(item("x"), noisy(1, &rng)), 0.7); XCTAssertLessThan(t.value(item("x"), noisy(2, &rng)), 0.3)
         var v = VectorIndex(); let probe = noisy(1, &rng); v.set("fuell", noisy(3, &rng)); v.set("p", probe)
         XCTAssertEqual(t.values([item("p")], v)["p"]!, t.value(item("p"), probe), accuracy: 1e-4)
+        let r = t.reasons(item("p"), probe); XCTAssertEqual(1 / (1 + exp(-r.reduce(Float(0)) { $0 + $1.push })), t.value(item("p"), probe), accuracy: 1e-4)      // Gründe ergeben genau den Wert
+        XCTAssertEqual(r.map(\.name).first, "Motiv"); XCTAssertGreaterThan(r[0].push, 0); XCTAssertTrue(t.reasons(item("p"), [1]).isEmpty)
+        XCTAssertEqual(t.tested.count, 80); XCTAssertEqual(t.tested.filter(\.keep).count, 40)
         XCTAssertNil(Taste.train(Array(d.prefix(60)), background: []))                                   // zu wenig Behaltenes
         XCTAssertNil(Taste.train(Array(d.prefix(60)) + make(200, 2, true, "f").map { var x = $0; x.implied = true; return x }, background: []))   // Favoriten zählen nicht mit
         let same = make(60, 1, false, "w") + make(60, 1, true, "b"); XCTAssertLessThan(Taste.train(same, background: [])!.quality, 0.7)

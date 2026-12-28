@@ -6,6 +6,7 @@ import LichtpultKit
 @MainActor
 enum Snapshots {
     static var query = ""
+    static var tall = false
     /// Tut so, als stünde die Maus über diesem Bild.
     static var hover: String? { didSet { tick.n += 1 } }
     @Observable final class Tick { var n = 0 }
@@ -81,7 +82,7 @@ enum Snapshots {
         }
         // Lernen: gespielte Vorliebe „Blumen und Vögel bleiben, Bälle und Instrumente gehen“
         do {
-            NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons(); m.section = .forYou; await shot("hell-12-fuer-dich-start")
+            NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons(); m.section = .forYou; await shot("hell-12-fuer-dich-start"); tall = true; m.explaining = true; await shot("hell-26-erklaerung-leer") { w.attachedSheet }; m.explaining = false; tall = false; try? await Task.sleep(for: .seconds(1))
             print("FRAGEN:", m.questions.count, "Vorschläge vor dem Lernen:", m.forYou.count)
             func name(_ id: String) -> String { URL(fileURLWithPath: id).lastPathComponent }
             let play = ["ball", "Ball", "Golf", "Hockey", "Tennis", "Soccer", "Bowling", "Target", "Drum", "Guitar", "Piano", "Violin", "Turntable", "zweck"]
@@ -95,8 +96,12 @@ enum Snapshots {
             print("VORSCHLÄGE:", m.forYou.count, "davon falsch:", m.forYou.filter { !gone($0) }.map(name)); m.forYouLimit = 0.6; await shot("hell-12-fuer-dich")
             NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-12-fuer-dich"); NSApp.appearance = NSAppearance(named: .aqua)
             let n = m.decisions.count; m.answer(m.questions[0], keep: true); print("NEU:", m.decisions.count == n + 1); m.undo(); print("ZURÜCKGENOMMEN:", m.decisions.count == n)
-            m.section = .tray; let x = m.out[0], w = m.decisions[x]?.weight; m.toggle(x); print("ZURÜCKGELEGT:", m.decisions[x] == nil); m.toggle(x); print("WIEDER ABGELEGT:", m.decisions[x]?.weight == w)
+            m.section = .tray; let x = m.out[0], weight = m.decisions[x]?.weight; m.toggle(x); print("ZURÜCKGELEGT:", m.decisions[x] == nil); m.toggle(x); print("WIEDER ABGELEGT:", m.decisions[x]?.weight == weight)
             m.section = .settings; await shot("hell-13-lernen")
+            m.explaining = true; await shot("hell-24-erklaerung") { w.attachedSheet }; m.explaining = false; try? await Task.sleep(for: .seconds(1))
+            tall = true; m.explaining = true; await shot("hell-25-erklaerung-ganz") { w.attachedSheet }; NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-25-erklaerung-ganz") { w.attachedSheet }
+            NSApp.appearance = NSAppearance(named: .aqua); m.explaining = false; try? await Task.sleep(for: .seconds(1))
+            if let t = m.taste { let e = m.tasteExamples(); print("ERKLÄRUNG Beispiele:", e.count, "Summe stimmt:", e.allSatisfy { id in let i = m.byID[id]!, v = m.vector(id)!; let s = t.reasons(i, v).reduce(Float(0)) { $0 + $1.push }; return abs(1 / (1 + exp(-s)) - m.tasteValues[id]!) < 0.001 }, "geprüft:", t.tested.count) }
             m.clearTray(); for id in m.marks.keys { m.keep(id) }
             m.section = .series; let g = m.series[0], other = g.ids.first { $0 != g.best }!; m.toggleKeep(other, in: g); m.set(release: g.best, in: g)
             let before = m.decisions.count; m.putOut(m.surplus(g)); print("STRECKE lehrt:", m.preferences[g.id]?.count ?? 0, "Gewicht", m.preferences[g.id]?.first?.weight ?? 0, "Überzählige keine Entscheidung:", m.decisions.count == before)

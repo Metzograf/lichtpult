@@ -20,6 +20,9 @@ Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
   Tabellen `decisions` und `preferences`. SigLIP 2 bleibt unverändert. Es schlägt erst etwas vor, wenn es an
   zurückgehaltenen Tagen nachweislich trifft. Für Strecken lernt `PickRule` Abweichungen von der festen Bewertung und
   ersetzt sie nur, wenn sie besser vorhersagt.
+- **Erklärung des Lernens:** `HowItLearns.swift`, geöffnet über „So lernt Lichtpult“ in den Einstellungen und das Info-Symbol auf
+  „Für dich“. Alle Zahlen kommen aus dem laufenden Modell: `Taste.tested` sind die Werte an zurückgehaltenen Tagen, `Taste.reasons`
+  zerlegt den Wert eines Bildes so, dass die Summe genau stimmt.
 - **Daten:** `~/Library/Application Support/Lichtpult`, SQLite. Bilder werden nicht kopiert.
 
 ## Löschen
