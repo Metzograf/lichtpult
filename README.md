@@ -1,44 +1,168 @@
 # Lichtpult
 
-Mac-App zum Aufräumen der Fotos-Mediathek. Findet verwackelte, schwarze, überbelichtete und verdeckte Bilder,
-zeigt Strecken derselben Szene und Duplikate und sucht Bilder nach Beschreibung. Alles läuft auf dem Mac.
+<img src="Symbol/Lichtpult.iconset/icon_128x128@2x.png" width="128" alt="Lichtpult icon">
 
-Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
+Lichtpult is a Mac app that helps you clean your photo library.
+It finds photos that you possibly do not need.
+You decide which photos to delete.
 
-## Womit es arbeitet
-- **Belichtung und Schärfe:** direkt aus den Bildpunkten gemessen (`Quality.swift`), dazu Apples Ästhetikmodell als Indiz.
-- **Strecken und Duplikate:** 768-stellige Bildvektoren aus Apples Vision-Framework.
-- **Suche:** SigLIP 2 als Core-ML-Modell (Apache 2.0), feste Version mit Prüfsumme. Base oder So400m, wählbar in den
-  Einstellungen (`Models.swift`). Jedes Modell hat eigene Vektoren in der Datenbank, ein Wechsel überschreibt nichts.
-- **Zweckfotos:** 34 Motive (`Purpose.swift`), je ein paar Beschreibungen, verglichen mit den Suchvektoren. Ein Motiv muss
-  deutlich besser passen als jede Erinnerungsbeschreibung. Favoriten, Gesichter und Bilder innerhalb der Nachweisfrist
-  fehlen immer. Entscheidungen stehen als Vektoren in der Tabelle `lessons` und verschieben Grenzfälle.
-- **Entscheiden:** `Verdict.swift`. Ein Klick auf ein Bild öffnet es groß und markiert nie. Entschieden wird nur über Haken und Kreuz auf der Kachel, in der Großansicht oder mit K und X.
-- **Großansicht:** zeigt erst die Fassung auf dem Mac und holt von selbst eine mit bis zu 2048 Punkten aus iCloud, wenn die lokale zu klein ist.
-- **Serienaufnahmen (Bursts):** `Burst.swift`. Löscht man das Titelbild (`representsBurst`), verschwindet die ganze Serie, löscht man
-  andere Bilder, verschwinden nur diese. Gemessen am 2026-12-28 mit erzeugten Bildern unter iOS 26.3 im Simulator, von Apple nicht
-  dokumentiert, unter macOS ungetestet. Deshalb bleibt das Titelbild in der Ablage, solange andere Bilder der Serie behalten werden.
-  Die erste teilweise Löschung auf einem Mac betrifft nur eine Serie. Fehlt danach ein behaltenes Bild, warnt die App und löscht
-  Serien nur noch im Ganzen (`serienTeilweise` in den Voreinstellungen). Nach jedem Löschen sieht sie nach, was wirklich weg ist.
-- **Persönliches Modell:** `Taste.swift`, eine kleine logistische Regression über den Suchvektoren, trainiert aus den
-  Tabellen `decisions` und `preferences`. SigLIP 2 bleibt unverändert. Es schlägt erst etwas vor, wenn es an
-  zurückgehaltenen Tagen nachweislich trifft. Für Strecken lernt `PickRule` Abweichungen von der festen Bewertung und
-  ersetzt sie nur, wenn sie besser vorhersagt.
-- **Erklärung des Lernens:** `HowItLearns.swift`, geöffnet über „So lernt Lichtpult“ in den Einstellungen und das Info-Symbol auf
-  „Für dich“. Alle Zahlen kommen aus dem laufenden Modell: `Taste.tested` sind die Werte an zurückgehaltenen Tagen, `Taste.reasons`
-  zerlegt den Wert eines Bildes so, dass die Summe genau stimmt.
-- **Daten:** `~/Library/Application Support/Lichtpult`, SQLite. Bilder werden nicht kopiert.
+The app analyzes your photos on your Mac. It does not upload them.
+The user interface is in German. This README shows the German labels in quotation marks.
 
-## Löschen
-Der einzige Löschweg ist `AppModel.deleteConfirmed`, aufgerufen vom Bestätigungsdialog der Ablage. Bei der
-Fotos-Mediathek fragt macOS danach noch einmal; die Bilder bleiben bis zu 30 Tage in „Zuletzt gelöscht“.
+## What the app finds
 
-## Testen ohne Mediathek
-    swift test
-    .build/release/lichtpult-werkbank erzeugen /tmp/bilder
-    .build/release/lichtpult-werkbank messen /tmp/bilder
-    .build/release/lichtpult-werkbank zweckbilder /tmp/bilder
-    .build/release/lichtpult-werkbank zweckstatistik <Kopie der Datenbank>
-    .build/release/lichtpult-werkbank lernstatistik <Kopie der Datenbank>
-    PRUEFSTAND=1 scripts/bauen.sh
-    LICHTPULT_ABLAGE=/tmp/ablage LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult
+| Label in the app | Content |
+|---|---|
+| "Verwackelt, unscharf" | Blurred photos |
+| "Schwarz" | Black photos |
+| "Überbelichtet" | Photos with too much light |
+| "Leer oder verdeckt" | Empty photos, or photos with a covered lens |
+| "Schlieren auf der Linse" | Photos from a dirty lens |
+| "Strecken" | Many photos of the same scene |
+| "Duplikate" | Photos that are almost the same |
+| "Zweckfotos" | Photos that had a short-term purpose, such as a parking space or a price tag |
+| "Belege und Notizen" | Receipts and notes |
+| "Bildschirmfotos" | Screenshots |
+| "Große Videos" | Videos of 100 MB or more. You can change this limit. |
+
+The app has two more pages:
+
+- **"Suche"** finds photos that agree with your description.
+- **"Für dich"** learns from your decisions and suggests photos to delete.
+
+"Suche", "Für dich" and "Zweckfotos" use an AI model. See [Install the AI model](#install-the-ai-model).
+
+## Requirements
+
+- macOS 26 or later
+- A Mac with Apple silicon. We did not test the app on Intel Macs.
+- Xcode with Swift 6.2 or later, to build the app
+
+## Build the app
+
+1. Clone this repository.
+2. Open Terminal in the folder of the repository.
+3. Run this command:
+
+   ```bash
+   scripts/bauen.sh
+   ```
+
+4. Open the app:
+
+   ```bash
+   open build/Lichtpult.app
+   ```
+
+The script signs the app with your "Apple Development" certificate.
+If you do not have this certificate, the script makes an ad-hoc signature.
+macOS can then ask for access to your photos again after each build.
+
+## Use the app
+
+1. Click "Fotos-Mediathek öffnen" to use your photo library. To use a folder, click "Ordner wählen …".
+2. If macOS asks for access to your photos, allow full access.
+3. Wait until the scan is complete. You can stop the scan and continue it later.
+4. Select a group on the left side.
+5. Click a photo to make it larger. This click does not mark the photo.
+6. Press `K` to keep the photo. Press `X` to put it in the tray ("Ablage").
+7. Open the tray and examine the photos.
+8. Delete the photos and confirm.
+
+### Install the AI model
+
+The app does not download the AI model automatically.
+
+1. Open the settings with `⌘,`.
+2. Find "SigLIP 2 Base" and click "Laden". The download is approximately 356 MB.
+
+The settings also show a larger model, "SigLIP 2 So400m" (1.57 GB). We did not test this model.
+
+### Keyboard shortcuts
+
+| Key | Function |
+|---|---|
+| Arrow keys | Go to a different photo |
+| `Space` | Open or close the large view |
+| `K` | Keep the photo |
+| `X` | Put the photo in the tray, or remove it from the tray |
+| `⌘Z` | Undo the last mark |
+| `⌘[` | Go back |
+| `⌘1` | Overview |
+| `⌘2` | "Strecken" |
+| `⌘3` | Tray |
+| `⌘4` | "Zweckfotos" |
+| `⌘5` | "Für dich" |
+| `⌘F` | Search |
+| `⌘R` | Find new photos |
+| `⌘O` | Open a folder |
+
+## How deletion works
+
+> [!WARNING]
+> If you use iCloud Photos, a deleted photo disappears from all your devices.
+
+- The app deletes only the photos in the tray, and only after you confirm.
+- For the photo library, macOS then asks you again.
+- Deleted photos go to "Recently Deleted" in the Photos app. You can restore them there for up to 30 days.
+- iCloud storage becomes free only after the photos leave "Recently Deleted".
+- If you use a folder, the files go to the Trash.
+
+### Burst photos
+
+A burst is a series of photos that the camera takes quickly.
+One photo of each burst is the key photo.
+In our test, the deletion of the key photo also deleted all other photos of the burst.
+We did this test in the iOS 26.3 simulator. We did not do it on macOS.
+
+For this reason, the app keeps the key photo if you keep other photos of the burst.
+The first time that you delete only a part of a burst, the app uses only one burst.
+The app then makes sure that the other photos are still there.
+
+## Privacy
+
+- The app has no user account and no telemetry.
+- The app stores its data in `~/Library/Application Support/Lichtpult`. It does not copy your photos.
+- The app uses the network only for these tasks:
+  - It downloads an AI model from Hugging Face when you click the button.
+  - It gets a larger version of a photo from iCloud when you open the large view.
+  - It gets missing previews from iCloud during a scan. This option is off by default.
+
+## How the app works
+
+- **Exposure and sharpness:** The app measures the pixels (`Quality.swift`). It also uses the Vision framework from Apple.
+- **Scenes and duplicates:** The app compares image vectors from the Vision framework (`Grouping.swift`). A vector is a list of numbers that describes a photo.
+- **Search:** SigLIP 2 makes vectors from photos and from text. It runs with Core ML (`SigLIP.swift`).
+- **Photos with a short-term purpose:** The app compares each photo with 34 subjects (`Purpose.swift`).
+- **Personal suggestions:** A small model learns from your decisions (`Taste.swift`). It needs a minimum of 25 photos to keep and 25 photos to delete. It makes suggestions only if it passes a test with your earlier decisions.
+- **Data:** The app keeps its results in an SQLite database (`Store.swift`).
+
+The app is written in Swift and SwiftUI. It does not use third-party Swift packages.
+
+## Tests
+
+Run the unit tests:
+
+```bash
+swift test
+```
+
+You can also test the app without your photo library. These commands make test photos and a special test version of the app:
+
+```bash
+swift build
+.build/debug/lichtpult-werkbank erzeugen /tmp/bilder
+PRUEFSTAND=1 scripts/bauen.sh
+LICHTPULT_ABLAGE=/tmp/ablage LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult
+```
+
+> [!CAUTION]
+> The test version can delete files in the test folder. Do not use a folder that contains your own photos.
+
+## License
+
+This repository does not have a license yet.
+
+---
+
+This README follows the writing rules of ASD-STE100 Simplified Technical English. We did not check each word against the official dictionary.
