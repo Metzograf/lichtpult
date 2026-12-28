@@ -108,7 +108,7 @@ struct LearnSettings: View {
             if !r.changes.less.isEmpty { fact("Dir weniger wichtig", r.changes.less.joined(separator: ", ")) }
         }
         HStack {
-            Text("Gespeichert sind nur Vektoren und Messwerte, auch von gelöschten Bildern.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+            Text("Gespeichert sind Bildvektoren, Messwerte und der Aufnahmetag. Ist ein Bild gelöscht, bleibt das ohne Verweis auf das Bild erhalten.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Gelerntes zurücksetzen …") { asking = true }.buttonStyle(PultButton()).disabled(model.decisions.isEmpty && model.lessons.isEmpty && groups == 0)
         }

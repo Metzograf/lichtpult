@@ -168,7 +168,7 @@ final class KitTests: XCTestCase {
         let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
         do { let s = try Store(url: u); try s.save([(item("a"), [.siglip: vec(1, 0)])]); try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0)), Lesson(id: "b", keep: true, vector: vec(0, 1))], kind: .siglip); try s.forget(["a"]) }
         let s = try Store(url: u)
-        XCTAssertEqual(Set(try s.lessons(.siglip).map(\.id)), ["a", "b"]); XCTAssertTrue(try s.lessons(.so400m).isEmpty)
+        XCTAssertEqual(Set(try s.lessons(.siglip).map { $0.id.hasPrefix("entfernt-") ? "entfernt" : $0.id }), ["b", "entfernt"]); XCTAssertTrue(try s.lessons(.so400m).isEmpty)
         try s.learn([], forget: ["b"], kind: .siglip); XCTAssertEqual(try s.lessons(.siglip).map(\.keep), [false]); try s.forgetLessons(); XCTAssertTrue(try s.lessons(.siglip).isEmpty)
         var v = VectorIndex(); for n in 0..<3000 { v.set("\(n)", vec(Float(n % 7) + 1, Float(n % 5))) }
         let q = [vec(1, 2), vec(3, 1)], p = v.products(rows: Array(0..<3000), transposed: VectorMath.transposed(q, dim: 768), count: 2)
@@ -211,12 +211,16 @@ final class KitTests: XCTestCase {
             let s = try Store(url: u); XCTAssertFalse(s.adopted); s.adopted = true
             try s.save([(item("a"), [.siglip: vec(1, 0)]), (item("b"), [.siglip: vec(0, 1), .so400m: [Float](repeating: 1, count: 1152)])]); try s.setMarks(["b": "keep"])
             try s.decide(["a": Decision(item: item("a"), vector: vec(1, 0), keep: false, weight: 0.3), "b": Decision(item: item("b"), vector: vec(0, 1), keep: true), "c": Decision(item: item("c"), vector: vec(1, 1), keep: true)], kind: .siglip)
-            try s.decide(["c": nil], kind: .siglip); try s.prefer([Preference(win: item("b"), lose: item("a"), weight: 1, group: "g")], groups: ["g"]); try s.forget(["a"])
+            try s.decide(["c": nil], kind: .siglip); try s.prefer([Preference(win: item("b"), lose: item("a"), weight: 1, group: "a"), Preference(win: item("b"), lose: item("x"), weight: 1, group: "g")], groups: ["a", "g"])
+            try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0))], kind: .siglip); try s.forget(["a"])
         }
-        let s = try Store(url: u), d = Dictionary(uniqueKeysWithValues: try s.decisions(.siglip).map { ($0.item.id, $0) })
-        XCTAssertTrue(s.adopted); XCTAssertEqual(Set(d.keys), ["a", "b"]); XCTAssertEqual(d["a"]!.vector, vec(1, 0)); XCTAssertEqual(d["a"]!.weight, 0.3); XCTAssertEqual(d["a"]!.item.name, "")
-        XCTAssertEqual(try s.decisions(.so400m).first { $0.item.id == "b" }?.vector.count, 1152); XCTAssertEqual(try s.preferences().count, 1)
-        try s.prefer([], groups: ["g"]); XCTAssertTrue(try s.preferences().isEmpty)
+        let s = try Store(url: u), d = try s.decisions(.siglip), gone = d.first { !$0.keep }!
+        XCTAssertTrue(s.adopted); XCTAssertEqual(d.count, 2); XCTAssertEqual(d.first { $0.keep }?.item.id, "b")
+        XCTAssertEqual(gone.vector, vec(1, 0)); XCTAssertEqual(gone.weight, 0.3); XCTAssertEqual(gone.item.name, ""); XCTAssertTrue(gone.item.id.hasPrefix("entfernt-")); XCTAssertNil(gone.item.modified); XCTAssertNotNil(gone.item.metrics)
+        XCTAssertTrue(try s.lessons(.siglip)[0].id.hasPrefix("entfernt-"))
+        let p = try s.preferences().first { $0.group != "g" }!; XCTAssertTrue(p.group.hasPrefix("entfernt-")); XCTAssertEqual(p.group, p.lose.id); XCTAssertEqual(p.win.id, "b")
+        XCTAssertEqual(try s.decisions(.so400m).first { $0.item.id == "b" }?.vector.count, 1152); XCTAssertEqual(try s.preferences().count, 2)
+        try s.prefer([], groups: ["g"]); XCTAssertEqual(try s.preferences().count, 1)
         try s.forgetLessons(); XCTAssertTrue(try s.decisions(.siglip).isEmpty); XCTAssertEqual(try s.items().count, 1); XCTAssertEqual(try s.marks(), ["b": "keep"])
     }
 }
