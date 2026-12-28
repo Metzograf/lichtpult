@@ -29,7 +29,7 @@ public enum Grouping {
                 if sameBurst || (vectors.similarity(sorted[i].id, sorted[j].id) ?? 0) >= o.seriesSimilarity { uf.union(i, j) }
             }
         }
-        return uf.groups().map { make($0.map { sorted[$0] }, pick) }.sorted { $0.ids.count > $1.ids.count }
+        return uf.groups().sorted { ($0.count, $0.max()!) > ($1.count, $1.max()!) }.map { make($0.map { sorted[$0] }, pick) }
     }
 
     /// Fast identische Bilder, egal wann aufgenommen. Paare innerhalb einer Strecke stehen schon dort.
@@ -52,8 +52,7 @@ public enum Grouping {
             guard abs(ratio(x) - ratio(y)) < 0.03 else { continue }
             uf.union(position[a]!, position[b]!)
         }
-        return uf.groups().map { g in make(g.map { byRow[rows[$0]]! }.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }, pick) }
-            .sorted { $0.ids.count > $1.ids.count }
+        return uf.groups().sorted { ($0.count, $0.max()!) > ($1.count, $1.max()!) }.map { g in make(g.map { byRow[rows[$0]]! }.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }, pick) }
     }
 
     static func ratio(_ i: Item) -> Double { Double(max(i.width, i.height)) / Double(max(1, min(i.width, i.height))) }

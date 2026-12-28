@@ -41,6 +41,31 @@ enum Snapshots {
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: "\(n).png"))
         }
+        if env["LICHTPULT_SEITE"] != nil {   // Fensterbilder für die Website, mit eigenen Testfotos
+            func n(_ id: String) -> String { URL(fileURLWithPath: id).deletingPathExtension().lastPathComponent }
+            NSApp.appearance = NSAppearance(named: .aqua); try? await Task.sleep(for: .seconds(2))
+            for _ in 0..<60 where !m.purposeReady { try? await Task.sleep(for: .seconds(1)) }
+            print("GRENZE", Int(((1 - m.judge.blurLimit) * 100).rounded()))
+            for i in m.items.sorted(by: { $0.name < $1.name }) {
+                let x = i.metrics, f = m.findings.filter { $0.value.contains(i.id) }.keys.map(\.title).sorted()
+                print("BILD", n(i.id), "|", x.map { "\(Int(((1 - min(1, Judge.blurScore($0))) * 100).rounded()))" } ?? "-", "|", f.joined(separator: ", "), "|", m.series.firstIndex { $0.ids.contains(i.id) }.map { "S\($0 + 1)" } ?? "", "|", m.duplicates.firstIndex { $0.ids.contains(i.id) }.map { "D\($0 + 1)" } ?? "", "|", m.purpose.motif[i.id].flatMap { Motif.named($0)?.title } ?? (m.purpose.held.contains(i.id) ? "held" : ""), "|", Fmt.when(i.created, i.created))
+            }
+            for (k, g) in m.series.enumerated() { print("SZENE", k + 1, g.ids.map(n), "best", n(g.best)) }
+            m.section = .overview; await shot("1-overview")
+            m.section = .series; await shot("2a-scenes")
+            for k in ["IMG_4579", "IMG_4580"] { if let id = m.items.first(where: { n($0.id) == k })?.id, !m.isOut(id) { m.toggle(id) } }
+            m.section = .overview; m.section = .series; await shot("2-scenes")
+            m.section = .finding(.blurred); await shot("3-blurred")
+            let before = m.strictness; m.strictness = 1; try? await Task.sleep(for: .seconds(2)); await shot("3b-blurred-more")
+            print("REGLER GANZ RECHTS, GRENZE", Int(((1 - m.judge.blurLimit) * 100).rounded()), (m.findings[.blurred] ?? []).map(n).sorted()); m.strictness = before; try? await Task.sleep(for: .seconds(1))
+            m.section = .purpose; await shot("4-reminder")
+            for k in ["IMG_4578", "IMG_4550"] { if let id = m.items.first(where: { n($0.id) == k })?.id { m.show(id, in: m.series.first { $0.ids.contains(id) }?.ids ?? [id]); await shot("5-large-\(k)"); m.loupeID = nil } }
+            for (k, q) in [("dog", "dog on a beach"), ("receipt", "receipt")] { let r = await m.search(q); print("SUCHE", q, r.prefix(8).map(n)); query = q; m.section = .overview; try? await Task.sleep(for: .seconds(0.5)); m.section = .search; try? await Task.sleep(for: .seconds(2)); await shot("6-search-\(k)") }
+            for f in [Finding.blurred, .black, .white, .blank] { m.putOut(Array((m.findings[f] ?? []).prefix(4))) }
+            try? await Task.sleep(for: .seconds(6)); m.section = .tray; await shot("7-tray"); await m.askDelete(); await shot("7b-dialog") { w.attachedSheet }; m.confirming = false; try? await Task.sleep(for: .seconds(1))
+            m.section = .forYou; await shot("8-for-you"); m.explaining = true; await shot("8b-learning") { w.attachedSheet }; m.explaining = false
+            print("FERTIG", m.items.count, m.searchable); NSApp.terminate(nil); return
+        }
         if env["LICHTPULT_SPRACHEN"] != nil {   // nur die Ansichten, für jede Sprache einmal
             NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons()
             for n in [0, 1, 2, 5, 11, 21, 23815] { print("MEHRZAHL", n, "|", Fmt.pictures(n), "|", Fmt.scenes(n), "|", L("\(n) photos could go"), "|", L("macOS did not delete \(n) photos. They stay here.")) }
