@@ -81,6 +81,7 @@ final class KitTests: XCTestCase {
         func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage { .init(image: nil, inCloud: true) }
         func moveToTrash(_ ids: [String]) async throws { XCTFail("Ein Scan darf nie löschen") }
         func favorites(among ids: [String]) -> Set<String> { [] }
+        func replaced(among items: [Item]) -> [String] { [] }
     }
     func testScanForgetsFewButKeepsDataWhenMostIsMissing() async throws {
         let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite"))
@@ -115,12 +116,17 @@ final class KitTests: XCTestCase {
     func testChangedFileLosesDeletionMark() async throws {
         let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite"))
         var a = item("a"), b = item("b"); a.modified = Date(timeIntervalSince1970: 1); b.modified = a.modified
-        try store.save([(a, [:]), (b, [:])]); try store.setMarks(["a": "out", "b": "out"])
+        try store.save([(a, [.vision: vec(1, 0)]), (b, [.vision: vec(1, 0)])]); try store.setMarks(["a": "out", "b": "out"])
         var other = a; other.modified = Date(timeIntervalSince1970: 2); other.state = .pending; other.metrics = nil
         var same = b; same.favorite = true
         try await PhotoScanner(source: Fake(isPhotosLibrary: false, items: [other, same]), store: store, siglip: nil, network: false).run(known: ["a": a, "b": b], withSiglip: [], gone: { _ in }, update: { _, _ in })
-        XCTAssertEqual(try store.marks(), ["b": "out"])
+        XCTAssertEqual(try store.marks(), ["b": "out"]); XCTAssertEqual(try store.vectors(.vision).ids, ["b"])
         let now = try store.items().first { $0.id == "a" }
         XCTAssertNotEqual(now?.state, .analyzed); XCTAssertEqual(now?.modified, other.modified)
+    }
+    func testVectorRemoveKeepsOthersIntact() {
+        var v = VectorIndex(); v.set("a", vec(1, 0)); v.set("b", vec(0, 1)); v.set("c", vec(1, 1))
+        v.remove("a"); v.remove("fehlt"); XCTAssertNil(v.vector("a")); XCTAssertEqual(v.vector("b"), vec(0, 1)); XCTAssertEqual(v.vector("c"), vec(1, 1))
+        v.remove("b"); v.remove("c"); XCTAssertEqual(v.count, 0); XCTAssertTrue(v.data.isEmpty)
     }
 }

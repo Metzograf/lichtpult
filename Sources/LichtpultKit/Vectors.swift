@@ -28,6 +28,16 @@ public struct VectorIndex: Sendable {
         row[id] = ids.count; ids.append(id); data.append(contentsOf: v)
     }
 
+    public mutating func remove(_ id: String) {
+        guard let r = row.removeValue(forKey: id) else { return }
+        let last = ids.count - 1
+        if r != last {   // letzte Zeile rückt in die Lücke
+            for k in 0..<dim { data[r * dim + k] = data[last * dim + k] }
+            ids[r] = ids[last]; row[ids[r]] = r
+        }
+        ids.removeLast(); data.removeLast(dim)
+    }
+
     public func vector(_ id: String) -> [Float]? {
         row[id].map { Array(data[$0 * dim..<($0 + 1) * dim]) }
     }

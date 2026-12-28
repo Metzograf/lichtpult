@@ -79,6 +79,14 @@ enum Snapshots {
         let root = env["LICHTPULT_ORDNER"]!
         if FileManager.default.fileExists(atPath: root + "/.lichtpult-testordner"), let id = m.findings[.black]?.first, id.hasPrefix(root + "/") {
             m.keep(id); m.toggle(id); m.toggle(id); print("BEHALTEN bleibt:", m.marks[id] == .keep); m.toggle(id); let n = m.items.count
+            let d0 = m.byID[id]!.modified!
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: id)
+            await m.deleteConfirmed([id]); print("ERSETZTE DATEI bleibt:", FileManager.default.fileExists(atPath: id), m.notice ?? "-")
+            while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
+            print("MARKE verfallen:", !m.isOut(id), "neues Datum:", m.byID[id]!.modified! != d0)
+            await m.deleteConfirmed([id]); print("OHNE MARKE bleibt:", FileManager.default.fileExists(atPath: id))
+            while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
+            m.toggle(id)
             await m.deleteConfirmed([id])
             print("LÖSCHTEST", m.notice ?? "-", "Datei weg:", !FileManager.default.fileExists(atPath: id), "Bestand:", n, "->", m.items.count, "Ablage:", m.out.count, "Bilanz:", m.deleted.count, m.deleted.bytes); await shot("bilanz")
         }

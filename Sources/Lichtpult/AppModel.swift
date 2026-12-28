@@ -190,7 +190,10 @@ final class AppModel {
         progress = p
         for (i, v) in batch {
             // Im Ordner kann unter demselben Namen jetzt ein anderes Bild liegen. Die alte Markierung gilt dafür nicht.
-            if source?.isPhotosLibrary == false, let old = byID[i.id], old.modified != i.modified, isOut(i.id) { set([i.id: nil], undoable: false) }
+            if source?.isPhotosLibrary == false, let old = byID[i.id], old.modified != i.modified {
+                if isOut(i.id) { set([i.id: nil], undoable: false) }
+                vision.remove(i.id); clip.remove(i.id)
+            }
             byID[i.id] = i
             if let f = v[.vision] { vision.set(i.id, f) }
             if let c = v[activeModel.kind] { clip.set(i.id, c) }
@@ -314,6 +317,11 @@ final class AppModel {
         deleting = true
         // Ein laufender Scan könnte gelöschte Bilder wieder eintragen. Erst anhalten, danach fortsetzen.
         let resume = await stopScan()
+        // Während des Anhaltens kann ein Bild ersetzt worden sein. Dann gilt die Bestätigung nicht mehr.
+        guard ids.allSatisfy(isOut), source.replaced(among: ids.compactMap { byID[$0] }).isEmpty else {
+            notice = "Nichts gelöscht, einige Dateien haben sich geändert. Sieh die Ablage noch einmal durch."
+            deleting = false; confirming = false; scan(); return
+        }
         let size = bytes(ids)
         do {
             try await source.moveToTrash(ids)

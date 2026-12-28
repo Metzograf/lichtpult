@@ -60,7 +60,7 @@ public final class Store: @unchecked Sendable {
         return out
     }
 
-    /// `clearingStaleMarks`: Hat sich eine Datei geändert, verfällt ihre Löschmarke in derselben Transaktion.
+    /// `clearingStaleMarks`: Hat sich eine Datei geändert, verfallen Löschmarke und alte Vektoren in derselben Transaktion.
     public func save(_ batch: [(Item, [VectorKind: [Float]])], clearingStaleMarks: Bool = false) throws {
         let enc = JSONEncoder(), dec = JSONDecoder()
         try transaction {
@@ -69,7 +69,10 @@ public final class Store: @unchecked Sendable {
                 if clearingStaleMarks {
                     var before: Item?
                     try run("SELECT data FROM items WHERE id=?", { self.text($0, 1, item.id) }, row: { before = try? dec.decode(Item.self, from: self.column($0, 0)) })
-                    if let before, before.modified != item.modified { try run("DELETE FROM marks WHERE id=? AND mark='out'", { self.text($0, 1, item.id) }) }
+                    if let before, before.modified != item.modified {
+                        try run("DELETE FROM marks WHERE id=? AND mark='out'", { self.text($0, 1, item.id) })
+                        try run("DELETE FROM vectors WHERE id=?", { self.text($0, 1, item.id) })
+                    }
                 }
                 try run("INSERT OR REPLACE INTO items VALUES(?,?)", { self.text($0, 1, item.id); self.blob($0, 2, d) })
                 for (k, v) in vectors {

@@ -18,7 +18,7 @@ public enum Grouping {
 
     /// Strecken: zeitlich dicht beieinander und inhaltlich ähnlich.
     public static func series(_ items: [Item], _ vectors: VectorIndex, _ o: Options = .init()) -> [PhotoGroup] {
-        let sorted = items.filter { $0.kind == .photo && !$0.screenshot && $0.created != nil && vectors.row[$0.id] != nil }
+        let sorted = items.filter { $0.kind == .photo && $0.state == .analyzed && !$0.screenshot && $0.created != nil && vectors.row[$0.id] != nil }
             .sorted { ($0.created!, $0.id) < ($1.created!, $1.id) }
         var uf = UnionFind(sorted.count)
         for i in sorted.indices {
@@ -38,7 +38,7 @@ public enum Grouping {
         var seriesOf: [String: Int] = [:]
         for (n, g) in series.enumerated() { for id in g.ids { seriesOf[id] = n } }
         var byRow: [Int: Item] = [:]
-        for i in items where i.kind == .photo {
+        for i in items where i.kind == .photo && i.state == .analyzed {
             // Schwarze und leere Bilder sehen alle gleich aus und wären ein einziges Riesen-Duplikat.
             if let f = judge.finding(for: i), [.black, .white, .blank].contains(f) { continue }
             if let r = vectors.row[i.id] { byRow[r] = i }

@@ -18,6 +18,8 @@ public protocol PhotoSource: Sendable {
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
     /// Der einzige Weg, auf dem Lichtpult Bilder entfernt. Wird nur vom Bestätigungsdialog aufgerufen.
     func moveToTrash(_ ids: [String]) async throws
+    /// Bilder, die unter derselben Kennung inzwischen ein anderer Inhalt sind als beim Scan
+    func replaced(among items: [Item]) -> [String]
     /// Aktueller Stand, nicht der vom letzten Scan
     func favorites(among ids: [String]) -> Set<String>
 }
@@ -102,6 +104,9 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         return out
     }
 
+    /// Die Kennung gehört in der Mediathek fest zu einem Bild.
+    public func replaced(among items: [Item]) -> [String] { [] }
+
     public func moveToTrash(_ ids: [String]) async throws {
         let found = fetch(ids)
         guard found.count == ids.count else {
@@ -158,6 +163,13 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u))
         g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: edge, height: edge)
         return LoadedImage(image: try? await g.image(at: .zero).image, inCloud: false)
+    }
+
+    public func replaced(among items: [Item]) -> [String] {
+        items.filter { i in
+            var u = URL(fileURLWithPath: i.id); u.removeAllCachedResourceValues()
+            return (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { d in abs(d.timeIntervalSince(i.modified ?? .distantPast)) > 0.001 } ?? true
+        }.map(\.id)
     }
 
     public func moveToTrash(_ ids: [String]) async throws {
