@@ -18,43 +18,6 @@ struct Thumb: View {
     }
 }
 
-/// Ein Bild auf dem Kontaktbogen: Klick markiert, Doppelklick oder Leertaste öffnet die Lupe.
-struct Frame: View {
-    @Environment(AppModel.self) private var model
-    let id: String; let list: [String]; var focused = false; var caption: String?; var keepable = false
-    @State private var hover = false
-    var body: some View {
-        let out = model.isOut(id), item = model.byID[id]
-        Thumb(id: id)
-            .saturation(out ? 0.25 : 1).opacity(out ? 0.6 : 1)
-            .overlay { Drawn(shape: GreaseCross(seed: id), on: out, color: Ink.grease, width: 6) }
-            .overlay(alignment: .bottomLeading) {
-                if let c = caption { Text(c).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3).background(.black.opacity(0.62), in: .rect(cornerRadius: 4)).padding(6) }
-            }
-            .overlay(alignment: .topLeading) { if item?.favorite == true { Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(.white).shadow(radius: 2).padding(7).help("Favorit") } }
-            .overlay(alignment: .topTrailing) {
-                if hover {
-                    Button { model.show(id, in: list) } label: { Image(systemName: "plus.magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.62), in: .circle) }
-                        .buttonStyle(.plain).padding(6).help("In der Lupe ansehen")
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if keepable, hover, model.marks[id] != .keep {
-                    Button { model.keep(id) } label: { Text("Behalten").font(.system(size: 11, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 8).frame(height: 24).background(.black.opacity(0.62), in: .capsule) }
-                        .buttonStyle(.plain).padding(6).help("Behalten (K)")
-                }
-            }
-            .clipShape(.rect(cornerRadius: 3))
-            .overlay { if keepable { Drawn(shape: GreaseRing(seed: id), on: model.marks[id] == .keep, color: Ink.ochre, width: 4).padding(1) } }
-            .overlay { if focused { RoundedRectangle(cornerRadius: 5).strokeBorder(Ink.accent, lineWidth: 2.5).padding(-4) } }
-            .contentShape(.rect).onHover { hover = $0 }
-            .animation(.easeOut(duration: 0.16), value: out)
-            .accessibilityElement().accessibilityLabel("\(item?.kind == .video ? "Video" : "Bild") vom \(Fmt.day(item?.created))")
-            .accessibilityValue(out ? "aussortiert" : "").accessibilityAddTraits(.isButton)
-            .accessibilityAction { model.toggle(id) }
-    }
-}
-
 /// Kontaktbogen mit Tastatursteuerung.
 struct ContactSheet: View {
     @Environment(AppModel.self) private var model
@@ -62,30 +25,37 @@ struct ContactSheet: View {
     /// In der Suche aus: sonst springt der Fokus beim Tippen ins Raster und ein „x“ würde ein Bild aussortieren.
     var takesFocus = true
     var caption: ((Item) -> String?)?
+    var inTray = false
     @AppStorage("bildgroesse") private var size = 170.0
     @State private var cursor: String?
     @State private var columns = 5
     @FocusState private var focused: Bool
+    /// Der Rahmen zeigt nur bei Tastaturbedienung, wo man steht. Mit der Maus sieht man das ohnehin.
+    @State private var byKey = false
+    @State private var keyed = Date.distantPast
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                     ForEach(ids, id: \.self) { id in
-                        Frame(id: id, list: ids, focused: focused && cursor == id, caption: model.byID[id].flatMap { caption?($0) }, keepable: true)
+                        Frame(id: id, list: ids, focused: focused && byKey && cursor == id, caption: model.byID[id].flatMap { caption?($0) }, inTray: inTray, onHover: { near in
+                            // X und K gelten für das Bild unter der Maus. Beim Blättern mit den Pfeilen zählt die Maus kurz nicht.
+                            if near, Date().timeIntervalSince(keyed) > 0.4 { cursor = id; byKey = false }
+                        })
                             .aspectRatio(1, contentMode: .fit).id(id)
-                            .onTapGesture(count: 2) { cursor = id; model.show(id, in: ids) }
-                            .simultaneousGesture(TapGesture().onEnded { cursor = id; focused = true; model.toggle(id) })
                     }
                 }.padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 40)
             }
             .onGeometryChange(for: Int.self) { max(2, Int(($0.size.width - 54) / (size + 10))) } action: { columns = $0 }
             .focusable().focusEffectDisabled().focused($focused).onAppear { if takesFocus { focused = true }; cursor = cursor ?? ids.first }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { k in
+                byKey = true; keyed = Date()
                 let step = k.key == .leftArrow ? -1 : k.key == .rightArrow ? 1 : k.key == .upArrow ? -columns : columns
                 let i = (cursor.flatMap { ids.firstIndex(of: $0) } ?? 0) + step
                 if ids.indices.contains(i) { cursor = ids[i]; proxy.scrollTo(ids[i]) }
                 return .handled
             }
+            .onKeyPress(.return) { if let c = cursor { model.show(c, in: ids) }; return .handled }
             .onKeyPress(.space) { if let c = cursor { model.show(c, in: ids) }; return .handled }
             .onKeyPress("k") { if let c = cursor { model.keep(c) }; return .handled }
             .onKeyPress("x") { if let c = cursor { model.toggle(c) }; return .handled }
@@ -94,9 +64,10 @@ struct ContactSheet: View {
 }
 
 struct PageHead<Trailing: View>: View {
-    let title: String; let note: String; @ViewBuilder var trailing: Trailing
+    let title: String; let note: String; var back: (() -> Void)?; @ViewBuilder var trailing: Trailing
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
+            if let back { BackButton(act: back).padding(.top, -3) }
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.title)
                 Text(note).font(.row).foregroundStyle(Ink.muted).monospacedDigit().fixedSize(horizontal: false, vertical: true)
@@ -104,6 +75,18 @@ struct PageHead<Trailing: View>: View {
             Spacer(minLength: 20)
             HStack(spacing: 10) { trailing }.fixedSize()
         }.padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 18)
+    }
+}
+
+/// Pfeil links neben der Überschrift, führt dorthin zurück, wo man herkam.
+struct BackButton: View {
+    let act: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: act) {
+            Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 32)
+                .background(hover ? Ink.sunken : Ink.pane, in: .circle).overlay { Circle().strokeBorder(Ink.line) }.contentShape(.circle)
+        }.buttonStyle(.plain).onHover { hover = $0 }.keyboardShortcut("[").help("Zurück (⌘[)").accessibilityLabel("Zurück")
     }
 }
 

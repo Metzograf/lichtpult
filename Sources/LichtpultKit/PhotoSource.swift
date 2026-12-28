@@ -8,6 +8,11 @@ public struct LoadedImage: @unchecked Sendable {
     /// Das Original liegt nur in iCloud, gezeigt wird höchstens eine Vorschau.
     public var inCloud: Bool
     public init(image: CGImage?, inCloud: Bool) { self.image = image; self.inCloud = inCloud }
+    /// Reicht die lokale Fassung nicht, um Einzelheiten zu erkennen? 1400 Punkte genügen, das Original ist nicht nötig.
+    public func isTooSmall(for i: Item) -> Bool {
+        let have = image.map { max($0.width, $0.height) } ?? 0, full = max(i.width, i.height)
+        return have < 1400 && (full == 0 || Double(have) < Double(full) * 0.9)
+    }
 }
 
 public protocol PhotoSource: Sendable {
@@ -33,6 +38,8 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     private let lock = NSLock()
     private var assets: [String: PHAsset] = [:]
     public init() {}
+    /// Nur die Großansicht bricht Abrufe ab. Der Scan wartet sie immer ab, sonst hielte er ein Bild für unlesbar.
+    @TaskLocal public static var mayCancel = false
 
     public static func authorize() async -> PHAuthorizationStatus { await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
 
@@ -84,13 +91,34 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     }
 
     private func request(_ a: PHAsset, _ edge: Int, _ network: Bool, _ mode: PHImageRequestOptionsDeliveryMode) async -> LoadedImage {
-        await withCheckedContinuation { c in
+        let r = Request(), stop = Self.mayCancel
+        return await withTaskCancellationHandler { await withCheckedContinuation { c in
+            guard r.start(c) else { return }
             let o = PHImageRequestOptions()
             o.deliveryMode = mode; o.resizeMode = .fast; o.isNetworkAccessAllowed = network
-            PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: edge, height: edge), contentMode: .aspectFit, options: o) { img, info in
-                c.resume(returning: LoadedImage(image: img?.cgImage(forProposedRect: nil, context: nil, hints: nil),
-                                                inCloud: (info?[PHImageResultIsInCloudKey] as? Bool) ?? false))
+            let n = PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: edge, height: edge), contentMode: .aspectFit, options: o) { img, info in
+                r.finish(LoadedImage(image: img?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                                     inCloud: (info?[PHImageResultIsInCloudKey] as? Bool) ?? false))
             }
+            r.running(n)
+        } } onCancel: { if stop { r.cancel() } }
+    }
+
+    /// Antwortet genau einmal, auch wenn der Abruf abgebrochen wird. Fotos meldet sich dann nicht zuverlässig.
+    private final class Request: @unchecked Sendable {
+        private let lock = NSLock()
+        private var waiting: CheckedContinuation<LoadedImage, Never>?, number: PHImageRequestID?, cancelled = false
+        func start(_ c: CheckedContinuation<LoadedImage, Never>) -> Bool {
+            let stop = lock.withLock { if !cancelled { waiting = c }; return cancelled }
+            if stop { c.resume(returning: LoadedImage(image: nil, inCloud: false)) }
+            return !stop
+        }
+        func running(_ n: PHImageRequestID) { if lock.withLock({ number = n; return cancelled }) { PHImageManager.default().cancelImageRequest(n) } }
+        func finish(_ i: LoadedImage) { lock.withLock { let c = waiting; waiting = nil; return c }?.resume(returning: i) }
+        func cancel() {
+            let n = lock.withLock { cancelled = true; return number }
+            if let n { PHImageManager.default().cancelImageRequest(n) }
+            finish(LoadedImage(image: nil, inCloud: false))
         }
     }
 

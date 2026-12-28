@@ -3,22 +3,23 @@ import SwiftUI
 
 struct LoupeView: View {
     @Environment(AppModel.self) private var model
-    @State private var image: NSImage?
-    @State private var inCloud = false
-    @State private var loading = false
+    private enum Cloud { case none, loading, failed }
+    @State private var shown: (id: String, image: NSImage)?
+    @State private var cloud = Cloud.none
+    @State private var retry = 0
     @State private var similar: [String] = []
     @FocusState private var focus: Bool
     var body: some View {
         if let id = model.loupeID, let item = model.byID[id] {
-            let out = model.isOut(id)
+            let verdict = model.verdict(id)
             HStack(spacing: 0) {
                 ZStack {
                     Ink.sunken
-                    if let im = image ?? model.cached(id, 400) {
-                        Image(nsImage: im).resizable().aspectRatio(contentMode: .fit)
-                            .saturation(out ? 0.3 : 1).opacity(out ? 0.65 : 1)
-                            .overlay { Drawn(shape: GreaseCross(seed: id), on: out, color: Ink.grease, width: 12) }
-                            .padding(36)
+                    // Das Bild bleibt hier immer unverändert sichtbar, die Entscheidung zeigt nur der Rahmen.
+                    if let im = (shown?.id == id ? shown?.image : nil) ?? model.cached(id, 400) {
+                        Image(nsImage: im).resizable().aspectRatio(contentMode: .fit).clipShape(.rect(cornerRadius: 4))
+                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(verdict.color, lineWidth: 3).padding(-8).opacity(verdict == .open ? 0 : 1).animation(.easeOut(duration: 0.15), value: verdict) }
+                            .padding(.horizontal, 64).padding(.vertical, 56)
                     }
                     HStack { step("chevron.left", -1, "Vorheriges Bild"); Spacer(); step("chevron.right", 1, "Nächstes Bild") }.padding(14)
                 }
@@ -27,12 +28,15 @@ struct LoupeView: View {
                 }
                 .overlay(alignment: .bottom) {
                     if item.kind == .video { Text("Standbild aus dem Video").font(.note).foregroundStyle(Ink.muted).padding(12) }
-                    else if inCloud {
-                        Button(loading ? "Wird geladen" : "Nur Vorschau. Original aus iCloud laden") { Task { await load(id, network: true) } }.buttonStyle(PultButton()).disabled(loading).padding(14)
+                    else if cloud == .loading {
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Schärfere Fassung kommt aus iCloud") }.font(.note).padding(.horizontal, 13).frame(height: 32)
+                            .background(Ink.pane, in: .capsule).overlay { Capsule().strokeBorder(Ink.line) }.padding(12)
+                    } else if cloud == .failed {
+                        Button("iCloud nicht erreichbar, noch einmal versuchen") { retry += 1 }.buttonStyle(PultButton()).padding(12)
                     }
                 }
                 Rectangle().fill(Ink.line).frame(width: 1)
-                panel(item, out).frame(width: 300)
+                panel(item, verdict).frame(width: 300)
             }
             .background(Ink.pane.ignoresSafeArea())
             .focusable().focusEffectDisabled().focused($focus).onAppear { focus = true }
@@ -42,16 +46,25 @@ struct LoupeView: View {
             .onKeyPress(.rightArrow) { move(1); return .handled }
             .onKeyPress("x") { model.toggle(id); return .handled }
             .onKeyPress("k") { model.keep(id); return .handled }
-            .task(id: id) { image = nil; similar = model.similar(to: id); await load(id, network: false) }
+            .task(id: id) { similar = model.similar(to: id) }
+            .task(id: "\(id)#\(retry)") { await load(item) }
         }
     }
 
-    private func load(_ id: String, network: Bool) async {
-        loading = true; defer { loading = false }
-        let r = await model.large(id, network: network)
-        guard !Task.isCancelled, model.loupeID == id else { return }
-        inCloud = r.inCloud
-        if let c = r.image { image = NSImage(cgImage: c, size: .init(width: c.width, height: c.height)) }
+    /// Erst zeigen, was auf dem Mac liegt. Ist das zu klein, kommt von selbst eine mittlere Fassung aus iCloud.
+    private func load(_ item: Item) async {
+        cloud = .none
+        func show(_ c: CGImage) { shown = (item.id, NSImage(cgImage: c, size: .init(width: c.width, height: c.height))) }
+        let local = await model.large(item.id, network: false)
+        guard !Task.isCancelled else { return }
+        if let c = local.image { show(c) }
+        guard item.kind == .photo, local.isTooSmall(for: item) else { return }
+        cloud = .loading
+        try? await Task.sleep(for: .seconds(0.2))   // beim schnellen Blättern nichts laden
+        if Task.isCancelled { return }
+        let big = await model.large(item.id, network: true)
+        guard !Task.isCancelled else { return }
+        if let c = big.image { show(c); cloud = .none } else { cloud = .failed }
     }
     private func move(_ d: Int) {
         guard let id = model.loupeID, let i = model.loupe.firstIndex(of: id), model.loupe.indices.contains(i + d) else { return }
@@ -63,17 +76,14 @@ struct LoupeView: View {
             .buttonStyle(.plain).accessibilityLabel(label).opacity(model.loupe.indices.contains(i + d) ? 1 : 0)
     }
 
-    private func panel(_ item: Item, _ out: Bool) -> some View {
+    private func panel(_ item: Item, _ verdict: Verdict) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Fmt.day(item.created)).font(.system(size: 15, weight: .semibold))
                 Text([Fmt.time(item.created), item.width > 0 ? "\(item.width) × \(item.height)" : "", Fmt.bytes(item.bytes)].filter { !$0.isEmpty }.joined(separator: ", ")).font(.note).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 3)
                 if !item.name.isEmpty { Text(item.name).font(.note).foregroundStyle(Ink.muted).lineLimit(1).truncationMode(.middle).padding(.top, 2) }
 
-                VStack(spacing: 8) {
-                    Button { model.toggle(item.id) } label: { wide(out ? "Zurücklegen" : "In die Ablage", "X") }.buttonStyle(PultButton(role: out ? .plain : .danger))
-                    Button { model.keep(item.id) } label: { wide(model.marks[item.id] == .keep ? "Behalten, geschützt" : "Behalten", "K") }.buttonStyle(PultButton()).help("Geschützte Bilder werden bei Sammelaktionen übersprungen")
-                }.padding(.top, 20)
+                VerdictPicker(verdict: verdict, keep: { model.keep(item.id) }, out: { model.toggle(item.id) }).padding(.top, 20)
 
                 if let f = model.judge.finding(for: item) {
                     VStack(alignment: .leading, spacing: 4) { Text(f.title).font(.rowStrong); Text(f.hint).font(.row).foregroundStyle(Ink.muted).lineSpacing(2) }.padding(.top, 24)
@@ -95,7 +105,7 @@ struct LoupeView: View {
                     HStack { Text("Ähnliche Bilder").font(.rowStrong); Spacer(); Button("Alle zeigen") { model.showAlike([item.id], title: "Bild vom \(Fmt.day(item.created))") }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }.padding(.top, 28).padding(.bottom, 10)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
                         ForEach(similar, id: \.self) { s in
-                            Button { model.show(s, in: [item.id] + similar) } label: { Thumb(id: s, edge: 160).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 2)).overlay { Drawn(shape: GreaseCross(seed: s), on: model.isOut(s), color: Ink.grease, width: 3) } }
+                            Button { model.show(s, in: [item.id] + similar) } label: { Thumb(id: s, edge: 160).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 2)).overlay(alignment: .bottomTrailing) { VerdictDot(verdict: model.verdict(s)) } }
                                 .buttonStyle(.plain).accessibilityLabel("Ähnliches Bild öffnen")
                         }
                     }
@@ -103,7 +113,6 @@ struct LoupeView: View {
             }.padding(22)
         }
     }
-    private func wide(_ t: String, _ key: String) -> some View { HStack { Text(t); Spacer(); Text(key).opacity(0.65) }.frame(width: 232) }
     private func meter(_ name: String, _ v: Double, _ limit: Double?) -> some View {
         VStack(spacing: 5) {
             HStack { Text(name); Spacer(); Text("\(Int((min(1, max(0, v)) * 100).rounded()))").monospacedDigit().foregroundStyle(Ink.muted) }.font(.note)

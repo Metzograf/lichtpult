@@ -10,9 +10,9 @@ extension Motif.Area {
 /// Fotos, die nur eine Notiz waren: nach Anlass gestapelt, nach Motiv filterbar.
 struct PurposeView: View {
     @Environment(AppModel.self) private var model
-    @State private var only: String?
     var body: some View {
         @Bindable var model = model
+        let only = model.purposeOnly
         let all = model.purpose.occasions, shown = only.map { o in all.filter { $0.motif == o } } ?? all
         let ids = shown.flatMap(\.ids), open = ids.filter { !model.isOut($0) && model.marks[$0] != .keep }
         VStack(spacing: 0) {
@@ -20,7 +20,7 @@ struct PurposeView: View {
                 HStack(spacing: 8) {
                     Text("Nur klare Fälle"); Slider(value: $model.purposeOptions.strictness, in: 0...1).frame(width: 110).labelsHidden().accessibilityLabel("Strenge"); Text("Auch Grenzfälle")
                 }.font(.note).foregroundStyle(Ink.muted)
-                if let only, let m = Motif.named(only), !ids.isEmpty { Button("Alle \(Fmt.n(open.count)) in die Ablage") { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty).help("Legt alle Vorschläge zu „\(m.title)“ in die Ablage") }
+                if let only, let m = Motif.named(only), !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty).help("Legt alle Vorschläge zu „\(m.title)“ in die Ablage") }
             }
             if model.siglip == nil && all.isEmpty {
                 Empty(title: "Dafür fehlt das Modell", text: "Zweckfotos erkennt Lichtpult mit demselben Modell wie die Suche. Du richtest es in den Einstellungen ein.")
@@ -28,14 +28,21 @@ struct PurposeView: View {
                 Empty(title: model.purposeReady ? "Nichts gefunden" : "Bilder werden zugeordnet", text: model.purposeReady ? "Kein Bild passt eindeutig zu einem der eingeschalteten Motive." : "Das dauert nur ein paar Sekunden.")
             } else {
                 chips(all)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { OccasionRow(occasion: $0) } }.padding(.bottom, 40)
-                }.id(only)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { OccasionRow(occasion: $0).id($0.id) } }.padding(.bottom, 40)
+                    }.id(only)
+                    .task {   // nach „Mehr davon“ wieder an derselben Stelle
+                        guard let a = model.purposeAnchor else { return }
+                        for wait in [0.05, 0.5] { try? await Task.sleep(for: .seconds(wait)); proxy.scrollTo(a, anchor: .top) }
+                        model.purposeAnchor = nil
+                    }
+                }
             }
         }
         .onAppear { model.refreshPurpose() }
         .onDisappear { model.leavePurpose() }
-        .onChange(of: all.contains { $0.motif == only }) { _, still in if !still { only = nil } }
+        .onChange(of: all.contains { $0.motif == only }) { _, still in if !still { model.purposeOnly = nil } }
     }
 
     private func chips(_ all: [Occasion]) -> some View {
@@ -49,8 +56,8 @@ struct PurposeView: View {
         }.scrollIndicators(.never)
     }
     private func chip(_ id: String?, _ title: String, _ count: Int, _ icon: String) -> some View {
-        let on = only == id
-        return Button { only = id } label: {
+        let on = model.purposeOnly == id
+        return Button { model.purposeOnly = id } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 11)).foregroundStyle(on ? Ink.accent : Ink.muted)
                 Text(title).font(on ? .rowStrong : .row)
@@ -74,24 +81,17 @@ private struct OccasionRow: View {
                 Text(motif?.title ?? "").font(.system(size: 14, weight: .semibold))
                 Text("\(when(items)), \(Fmt.pictures(items.count)), \(Fmt.bytes(model.bytes(occasion.ids)))").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
-                Button("Mehr davon") { model.showAlike(occasion.ids, title: motif?.title ?? "") }.buttonStyle(PultButton()).help("Sucht in der ganzen Mediathek nach ähnlichen Bildern")
+                Button("Mehr davon") { model.purposeAnchor = occasion.id; model.showAlike(occasion.ids, title: motif?.title ?? "") }.buttonStyle(PultButton()).help("Sucht in der ganzen Mediathek nach ähnlichen Bildern")
                 Button(open.isEmpty ? "Erledigt" : open.count == 1 ? "In die Ablage" : "Alle \(open.count) in die Ablage") { model.putOut(open.map(\.id)) }.buttonStyle(PultButton()).monospacedDigit().disabled(open.isEmpty)
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     ForEach(items) { i in
-                        let kept = model.marks[i.id] == .keep
-                        VStack(spacing: 7) {
-                            Frame(id: i.id, list: occasion.ids)
-                                .frame(width: 150 * min(1.6, max(0.62, CGFloat(max(1, i.width)) / CGFloat(max(1, i.height)))), height: 150)
-                                .overlay { Drawn(shape: GreaseRing(seed: i.id), on: kept, color: Ink.ochre, width: 4).padding(-5) }
-                                .onTapGesture { model.toggle(i.id) }
-                            Button(kept ? "Bleibt" : "Behalten") { model.keep(i.id) }.buttonStyle(.plain).font(kept ? .system(size: 11.5, weight: .semibold) : .note).foregroundStyle(kept ? Ink.text : Ink.accent)
-                                .help(kept ? "Noch einmal klicken hebt „Behalten“ auf" : "Bleibt und wird nicht mehr vorgeschlagen")
-                        }
+                        Frame(id: i.id, list: occasion.ids)
+                            .frame(width: 170 * min(1.6, max(0.62, CGFloat(max(1, i.width)) / CGFloat(max(1, i.height)))), height: 170)
                     }
                 }.padding(.horizontal, 32).padding(.vertical, 8)
-            }.frame(height: 194).scrollIndicators(.automatic).padding(.horizontal, -32)
+            }.frame(height: 186).scrollIndicators(.automatic).padding(.horizontal, -32)
         }
         .padding(.horizontal, 32).padding(.vertical, 16)
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 32) }
@@ -111,15 +111,14 @@ struct AlikeView: View {
         @Bindable var model = model
         let ids = model.alike.ids, open = ids.filter { !model.isOut($0) && model.marks[$0] != .keep }
         VStack(spacing: 0) {
-            PageHead(title: "Mehr davon", note: "Ähnlich wie „\(model.alike.title)“, die ähnlichsten zuerst. Favoriten\(model.alike.faces ? "" : ", Bilder mit Gesichtern") und Neues, das noch als Nachweis dienen könnte, fehlen hier.\n\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))") {
+            PageHead(title: "Mehr davon", note: "Ähnlich wie „\(model.alike.title)“, die ähnlichsten zuerst. Favoriten\(model.alike.faces ? "" : ", Bilder mit Gesichtern") und Neues, das noch als Nachweis dienen könnte, fehlen hier.\n\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", back: { model.goBack() }) {
                 HStack(spacing: 8) {
                     Text("Sehr ähnlich"); Slider(value: $model.alikeReach, in: 0...1).frame(width: 110).labelsHidden().accessibilityLabel("Ähnlichkeit"); Text("Weiter gefasst")
                 }.font(.note).foregroundStyle(Ink.muted)
-                Button("Zurück") { model.section = model.alike.from }.buttonStyle(PultButton())
-                if !ids.isEmpty { Button("Alle \(Fmt.n(open.count)) in die Ablage") { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
+                if !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
             }
             if ids.isEmpty { Empty(title: "Sonst nichts Ähnliches", text: "Schieb den Regler nach rechts, um weiter zu suchen.") }
-            else { ContactSheet(ids: ids) { i in i.created.map { $0.formatted(.dateTime.month(.abbreviated).year().locale(Fmt.de)) } } }
+            else { ContactSheet(ids: ids, caption: { i in i.created.map { $0.formatted(.dateTime.month(.abbreviated).year().locale(Fmt.de)) } }) }
         }
     }
 }

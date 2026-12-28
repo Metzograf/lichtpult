@@ -15,7 +15,7 @@ struct ForYouView: View {
                     Toggle("Mit Gesichtern", isOn: $model.forYouFaces).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
                     HStack(spacing: 8) { Text("Mehr zeigen"); Slider(value: $model.forYouLimit, in: 0.55...0.95).frame(width: 90).labelsHidden().accessibilityLabel("Sicherheit"); Text("Nur sichere") }.font(.note).foregroundStyle(Ink.muted)
                     if model.newSince > 0 { Button("Neu sortieren") { model.fillForYou() }.buttonStyle(PultButton()).help("Berücksichtigt deine letzten Entscheidungen") }
-                    if !ids.isEmpty { Button("Alle \(Fmt.n(open.count)) in die Ablage") { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
+                    if !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
                 }
             }
             if !model.learning {
@@ -53,10 +53,10 @@ private struct Questions: View {
                 HStack(spacing: 14) {
                     ForEach(model.questions.prefix(max(1, Int((g.size.width + 14) / (edge + 14)))), id: \.self) { id in
                         VStack(spacing: 8) {
-                            Button { model.show(id, in: model.questions) } label: { Thumb(id: id).frame(width: edge, height: edge).clipShape(.rect(cornerRadius: 3)) }.buttonStyle(.plain).help("In der Lupe ansehen").accessibilityLabel("Bild vom \(Fmt.day(model.byID[id]?.created)) ansehen")
+                            Button { model.show(id, in: model.questions) } label: { Thumb(id: id).frame(width: edge, height: edge).clipShape(.rect(cornerRadius: 6)) }.buttonStyle(.plain).help("Groß ansehen").accessibilityLabel("Bild vom \(Fmt.day(model.byID[id]?.created)) ansehen")
                             HStack(spacing: 6) {
-                                verdict("Behalten", Ink.ochre, edge) { model.answer(id, keep: true) }
-                                verdict("Weg", Ink.grease, edge) { model.answer(id, keep: false) }
+                                verdict("Behalten", "checkmark", Ink.keep, edge) { model.answer(id, keep: true) }
+                                verdict("Weg", "xmark", Ink.grease, edge) { model.answer(id, keep: false) }
                             }
                             if large { Button("Überspringen") { model.skip(id) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.muted) }
                         }.transition(.opacity)
@@ -68,9 +68,9 @@ private struct Questions: View {
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 32) }
         .overlay(alignment: .bottom) { if !large { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 32) } }
     }
-    private func verdict(_ t: String, _ c: Color, _ edge: CGFloat, _ act: @escaping () -> Void) -> some View {
+    private func verdict(_ t: String, _ icon: String, _ c: Color, _ edge: CGFloat, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            HStack(spacing: 5) { Circle().fill(c).frame(width: 7, height: 7); Text(t).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize() }
+            HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 9.5, weight: .bold)).foregroundStyle(c); Text(t).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize() }
                 .frame(maxWidth: .infinity).frame(height: 28).background(Ink.pane, in: .rect(cornerRadius: 6)).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Ink.line) }.contentShape(.rect)
         }.buttonStyle(.plain).frame(width: t == "Weg" ? edge * 0.37 : edge * 0.63 - 6)
     }
@@ -79,7 +79,7 @@ private struct Questions: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(enough ? "Deine Entscheidungen ergeben noch kein klares Muster. Mit jeder weiteren wird es deutlicher." : "Ab \(Taste.minimumOut) weggelegten und \(Taste.minimumKeep) behaltenen Bildern kann Lichtpult einen ersten Vorschlag machen. Was du auf den anderen Seiten entscheidest, zählt mit.")
                 .font(.system(size: 14)).lineSpacing(3).frame(maxWidth: 620, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 28) { bar("Weggelegt", o, Taste.minimumOut, Ink.grease); bar("Behalten", k, Taste.minimumKeep, Ink.ochre) }
+            HStack(spacing: 28) { bar("Weggelegt", o, Taste.minimumOut, Ink.grease); bar("Behalten", k, Taste.minimumKeep, Ink.keep) }
         }.padding(.bottom, 10)
     }
     private func bar(_ t: String, _ n: Int, _ goal: Int, _ c: Color) -> some View {

@@ -223,4 +223,19 @@ final class KitTests: XCTestCase {
         try s.prefer([], groups: ["g"]); XCTAssertEqual(try s.preferences().count, 1)
         try s.forgetLessons(); XCTAssertTrue(try s.decisions(.siglip).isEmpty); XCTAssertEqual(try s.items().count, 1); XCTAssertEqual(try s.marks(), ["b": "keep"])
     }
+
+    func testSingleOutsFindsOnlyLoneMarksBeforeDate() throws {
+        let s = try Store(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")), t = Date(timeIntervalSince1970: 1000)
+        func d(_ i: String, _ keep: Bool) -> Decision { Decision(item: item(i), vector: vec(1, 0), keep: keep) }
+        try s.decide(["allein": d("allein", false)], kind: .siglip, at: t)
+        try s.decide(["x": d("x", false), "y": d("y", false)], kind: .siglip, at: t + 1)
+        try s.decide(["bleibt": d("bleibt", true)], kind: .siglip, at: t + 2); try s.decide(["zurück": d("zurück", false)], kind: .siglip, at: t + 3); try s.decide(["neu": d("neu", false)], kind: .siglip, at: t + 9)
+        try s.setMarks(["allein": "out", "x": "out", "y": "out", "bleibt": "keep", "neu": "out"])
+        XCTAssertEqual(try s.singleOuts(before: t + 5), ["allein"])
+    }
+    func testOnlySmallPreviewsNeedTheCloud() {
+        func im(_ w: Int) -> LoadedImage { LoadedImage(image: CGContext(data: nil, width: w, height: w, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage(), inCloud: true) }
+        var big = item("a"); big.width = 4000; big.height = 3000; var small = big; small.width = 300; small.height = 200
+        XCTAssertTrue(im(360).isTooSmall(for: big)); XCTAssertFalse(im(1500).isTooSmall(for: big)); XCTAssertFalse(im(300).isTooSmall(for: small)); XCTAssertTrue(LoadedImage(image: nil, inCloud: true).isTooSmall(for: big))
+    }
 }

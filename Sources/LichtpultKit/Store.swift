@@ -191,6 +191,14 @@ public final class Store: @unchecked Sendable {
         })
         return out
     }
+    /// Bilder in der Ablage, die vor einem Zeitpunkt einzeln und nicht in einem Schwung dort landeten
+    public func singleOuts(before: Date) throws -> Set<String> {
+        lock.lock(); defer { lock.unlock() }
+        var out = Set<String>()
+        try run("SELECT id FROM decisions WHERE keep=0 AND at<? AND at IN (SELECT at FROM decisions GROUP BY at HAVING count(*)=1) AND id IN (SELECT id FROM marks WHERE mark='out')",
+                { sqlite3_bind_double($0, 1, before.timeIntervalSince1970) }, row: { s in out.insert(String(cString: sqlite3_column_text(s, 0))) })
+        return out
+    }
     /// Ersetzt, was aus den genannten Strecken gelernt wurde.
     public func prefer(_ new: [Preference], groups: [String], at: Date = Date()) throws {
         let enc = JSONEncoder()

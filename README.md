@@ -13,6 +13,8 @@ Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
 - **Zweckfotos:** 34 Motive (`Purpose.swift`), je ein paar Beschreibungen, verglichen mit den Suchvektoren. Ein Motiv muss
   deutlich besser passen als jede Erinnerungsbeschreibung. Favoriten, Gesichter und Bilder innerhalb der Nachweisfrist
   fehlen immer. Entscheidungen stehen als Vektoren in der Tabelle `lessons` und verschieben Grenzfälle.
+- **Entscheiden:** `Verdict.swift`. Ein Klick auf ein Bild öffnet es groß und markiert nie. Entschieden wird nur über Haken und Kreuz auf der Kachel, in der Großansicht oder mit K und X.
+- **Großansicht:** zeigt erst die Fassung auf dem Mac und holt von selbst eine mit bis zu 2048 Punkten aus iCloud, wenn die lokale zu klein ist.
 - **Persönliches Modell:** `Taste.swift`, eine kleine logistische Regression über den Suchvektoren, trainiert aus den
   Tabellen `decisions` und `preferences`. SigLIP 2 bleibt unverändert. Es schlägt erst etwas vor, wenn es an
   zurückgehaltenen Tagen nachweislich trifft. Für Strecken lernt `PickRule` Abweichungen von der festen Bewertung und

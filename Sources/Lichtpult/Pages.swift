@@ -173,7 +173,7 @@ struct FindingView: View {
                 }
             }
             if ids.isEmpty { Empty(title: "Nichts gefunden", text: model.scanning ? "Der Scan läuft noch. Treffer erscheinen hier von selbst." : "In dieser Kategorie liegt kein Bild.") }
-            else { ContactSheet(ids: ids) { i in i.kind == .video ? "\(Fmt.bytes(i.bytes)), \(Fmt.duration(i.duration))" : nil } }
+            else { ContactSheet(ids: ids, caption: { i in i.kind == .video ? "\(Fmt.bytes(i.bytes)), \(Fmt.duration(i.duration))" : nil }) }
         }
     }
 }
@@ -184,9 +184,7 @@ struct MonthView: View {
     var body: some View {
         let ids = model.ids(in: month)
         VStack(spacing: 0) {
-            PageHead(title: month.formatted(.dateTime.month(.wide).year().locale(Fmt.de)), note: "\(Fmt.n(ids.count)) Aufnahmen, \(Fmt.bytes(model.bytes(ids)))") {
-                Button("Zur Übersicht") { model.section = .overview }.buttonStyle(PultButton())
-            }
+            PageHead(title: month.formatted(.dateTime.month(.wide).year().locale(Fmt.de)), note: "\(Fmt.n(ids.count)) Aufnahmen, \(Fmt.bytes(model.bytes(ids)))", back: { model.section = .overview }) {}
             ContactSheet(ids: ids)
         }
     }
@@ -205,7 +203,7 @@ struct GroupsView: View {
         let rest = all.flatMap(model.surplus)
         VStack(spacing: 0) {
             PageHead(title: kind == .series ? "Strecken" : "Duplikate",
-                     note: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert. Gelb umrandete Bilder bleiben, du kannst beliebig viele auswählen." : "Fast identische Bilder aus verschiedenen Zeiten. Gelb umrandete Bilder bleiben, du kannst beliebig viele auswählen.")
+                     note: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert. Grün gerahmte Bilder bleiben, gestrichelt ist ein Vorschlag. Du kannst beliebig viele behalten." : "Fast identische Bilder aus verschiedenen Zeiten. Grün gerahmte Bilder bleiben, gestrichelt ist ein Vorschlag. Du kannst beliebig viele behalten.")
                         + "\n\(Fmt.pictures(rest.count)) überzählig, \(Fmt.bytes(model.bytes(rest)))") {
                 Toggle("Fertige ausblenden", isOn: $hideDone).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
             }
@@ -231,18 +229,8 @@ private struct GroupRow: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 16) {
                     ForEach(items) { i in
-                        VStack(spacing: 8) {
-                            Frame(id: i.id, list: group.ids)
-                                .frame(width: 190 * ratio(i), height: 190)
-                                .overlay { Drawn(shape: GreaseRing(seed: group.id), on: kept.contains(i.id), color: Ink.ochre, width: 4.5).padding(-6) }
-                                .onTapGesture { model.toggle(i.id) }
-                            if kept.contains(i.id) {
-                                HStack(spacing: 8) {
-                                    Text("Bleibt").font(.system(size: 11.5, weight: .semibold))
-                                    if model.canRelease(i.id, in: group) { Button("Doch nicht") { model.toggleKeep(i.id, in: group) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }
-                                }
-                            } else { Button(kept.isEmpty ? "Behalten" : "Auch behalten") { model.toggleKeep(i.id, in: group) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }
-                        }
+                        Frame(id: i.id, list: group.ids, verdict: !kept.contains(i.id) ? (model.isOut(i.id) ? .out : .open) : model.chosenIn(group, i.id) ? .keep : .suggested) { model.keepIn(group, i.id) }
+                            .frame(width: 200 * ratio(i), height: 200)
                     }
                 }.padding(.horizontal, 32).padding(.vertical, 10)
             }.scrollIndicators(.automatic).padding(.horizontal, -32)
@@ -318,17 +306,32 @@ struct SearchView: View {
 
 struct TrayView: View {
     @Environment(AppModel.self) private var model
+    @State private var only = false
     var body: some View {
-        let ids = model.out
+        let odd = model.suspects, some = only && !odd.isEmpty, ids = some ? odd : model.out
         VStack(spacing: 0) {
-            PageHead(title: "Ablage", note: ids.isEmpty ? "Hier sammelst du, was wegkann." : "\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.outBytes)). Noch ist davon nichts gelöscht. Ein Klick holt ein Bild zurück.") {
+            PageHead(title: "Ablage", note: model.out.isEmpty ? "Hier sammelst du, was wegkann." : "\(Fmt.pictures(model.out.count)), \(Fmt.bytes(model.outBytes)). Noch ist davon nichts gelöscht.") {
                 if !ids.isEmpty {
-                    Button("Alle zurücklegen") { model.clearTray() }.buttonStyle(PultButton())
-                    Button("Löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger))
+                    Button(some ? "Diese \(Fmt.n(ids.count)) zurücklegen" : "Alle zurücklegen") { model.release(ids) }.buttonStyle(PultButton())
+                    if !some { Button("Löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger)) }
                 }
             }
-            if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Klick in einer Kategorie auf ein Bild oder drück X, um es hierher zu legen.") }
-            else { ContactSheet(ids: ids) }
+            if !odd.isEmpty {
+                HStack(spacing: 14) {
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 16)).foregroundStyle(Ink.accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(odd.count == 1 ? "1 Bild kurz prüfen" : "\(Fmt.n(odd.count)) Bilder kurz prüfen").font(.rowStrong)
+                        Text("Bisher landete ein Bild auch dann hier, wenn du es nur vergrößern wolltest. Diese Bilder wurden einzeln markiert.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Button(some ? "Ganze Ablage zeigen" : "Nur diese zeigen") { only.toggle() }.buttonStyle(PultButton())
+                    Button("Passt so") { model.confirmSuspects(); only = false }.buttonStyle(PultButton())
+                }
+                .padding(14).background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
+                .padding(.horizontal, 32).padding(.bottom, 16)
+            }
+            if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Fahr mit der Maus über ein Bild und klick auf das Kreuz, oder drück X. Dann liegt es hier.") }
+            else { ContactSheet(ids: ids, inTray: true) }
             if let since = model.deleted.since {
                 Text("Seit \(Fmt.day(since)) gelöscht: \(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte"), \(Fmt.bytes(model.deleted.bytes))")
                     .font(.note).foregroundStyle(Ink.muted).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 32).padding(.vertical, 12)
@@ -358,6 +361,8 @@ struct ConfirmDelete: View {
                 Text("Zusammen \(Fmt.bytes(model.bytes(ids))).")
                 if videos > 0 { warn("Darunter \(videos == 1 ? "ist 1 Video" : "sind \(Fmt.n(videos)) Videos").") }
                 if held > 0 { Text("\(Fmt.pictures(held)) aus Serienaufnahmen \(held == 1 ? "bleibt" : "bleiben") in der Ablage, weil andere Bilder derselben Serie behalten werden. Die Auswahl triffst du dafür in der Fotos-App.") }
+                let odd = model.suspects.count { chosen.contains($0) }
+                if odd > 0 { warn("\(Fmt.pictures(odd)) davon \(odd == 1 ? "liegt" : "liegen") vielleicht nur hier, weil du \(odd == 1 ? "es" : "sie") vergrößert hast. Sieh in der Ablage nach.") }
                 if favorites > 0 { warn("Darunter \(favorites == 1 ? "ist 1 Favorit" : "sind \(Fmt.n(favorites)) Favoriten").") }
                 if whole > 0 { warn("Bei \(whole == 1 ? "1 Gruppe" : "\(Fmt.n(whole)) Gruppen") bleibt kein einziges Bild übrig.") }
             }.font(.row).lineSpacing(3).fixedSize(horizontal: false, vertical: true).padding(.top, 16)

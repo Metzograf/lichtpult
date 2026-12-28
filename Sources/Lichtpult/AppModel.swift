@@ -112,7 +112,16 @@ final class AppModel {
     var purposeOptions = UserDefaults.standard.data(forKey: "zweckfotos").flatMap { try? JSONDecoder().decode(Purpose.Options.self, from: $0) } ?? .init() {
         didSet { if purposeOptions != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(purposeOptions), forKey: "zweckfotos"); refreshPurpose(after: 0.2) } }
     }
-    struct Alike { var title = "", seed: [String] = [], center: [Float] = [], ids: [String] = [], faces = false; var from: Section = .purpose }
+    struct Alike { var title = "", seed: [String] = [], center: [Float] = [], ids: [String] = [], faces = false}
+    /// Wohin „Zurück“ führt, samt Regler und Großansicht von dort
+    private struct Place { var section: Section, alike: Alike, reach: Double, loupeID: String?, loupe: [String] }
+    @ObservationIgnored private var trail: [Place] = []
+    /// Filter und Stelle auf der Seite Zweckfotos, damit man nach „Mehr davon“ dort weitermacht
+    var purposeOnly: String?
+    @ObservationIgnored var purposeAnchor: String?
+    /// Einzeln markierte Bilder aus der Zeit, als schon das Vergrößern markierte (bis Version 1.3)
+    private var oldSingles: Set<String> = []
+    var suspects: [String] { oldSingles.isEmpty ? [] : out.filter(oldSingles.contains) }
     private(set) var alike = Alike()
     var alikeReach = 0.4 { didSet { if alikeReach != oldValue { fillAlike() } } }
     @ObservationIgnored private var purposeTexts: PurposeTexts?
@@ -179,7 +188,7 @@ final class AppModel {
         scanTask?.cancel(); deriveTask?.cancel(); deriveTask = nil; scanning = false; generation += 1
         findings = [:]; series = []; duplicates = []; months = []; scanError = nil
         source = s; phase = .ready; section = .overview
-        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil
+        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil; oldSingles = []; trail = []; purposeOnly = nil; purposeAnchor = nil
         purposeTask?.cancel(); purpose = .init(); purposeReady = false; lessons = []; alike = .init()
         trainTask?.cancel(); decisions = [:]; preferences = [:]; taste = nil; pickRule = nil; tasteValues = [:]; forYou = []; questions = []; newSince = 0; pick = .init(); stash = [:]; undoDecisions = []; seriesOf = [:]
         thumbs.removeAllObjects()
@@ -188,7 +197,7 @@ final class AppModel {
             store = st
             items = try st.items(); marks = try st.marks().compactMapValues(Mark.init)
             vision = try st.vectors(.vision); clip = try st.vectors(activeModel.kind, dim: activeModel.dimensions); deleted = try st.deleted(); lessons = try st.lessons(activeModel.kind)
-            decisions = Dictionary(try st.decisions(activeModel.kind).map { ($0.item.id, $0) }, uniquingKeysWith: { a, _ in a }); preferences = Dictionary(grouping: try st.preferences(), by: \.group)
+            decisions = Dictionary(try st.decisions(activeModel.kind).map { ($0.item.id, $0) }, uniquingKeysWith: { a, _ in a }); loadSuspects(st); preferences = Dictionary(grouping: try st.preferences(), by: \.group)
         } catch { store = nil; reindex(); scanError = error.localizedDescription; return }
         reindex(); derive(after: 0)
         let run = generation
@@ -275,6 +284,7 @@ final class AppModel {
     // MARK: Markieren
 
     func isOut(_ id: String) -> Bool { marks[id] == .out }
+    func verdict(_ id: String) -> Verdict { switch marks[id] { case .out: .out; case .keep: .keep; case nil: .open } }
     /// Merkt sich, was vor dem Aussortieren galt, damit zweimal Klicken ein „Behalten“ nicht verliert.
     @ObservationIgnored private var before: [String: Mark] = [:]
     func toggle(_ id: String) {
@@ -294,6 +304,9 @@ final class AppModel {
         learn(c)
         if undoable { undoStack.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, marks[$0]) })); undoDecisions.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, decisions[$0]) })) }
         for (id, m) in c { marks[id] = m }
+        #if PRUEFSTAND
+        for m in c.values { Snapshots.watch?(m) }
+        #endif
         if let known { apply(known) } else { decide(c) }
         preferFrom(c.keys)
         do { try store?.setMarks(c.mapValues { $0?.rawValue }) } catch { scanError = error.localizedDescription }
@@ -301,7 +314,15 @@ final class AppModel {
     }
     var canUndo: Bool { !undoStack.isEmpty }
     func undo() { if let u = undoStack.popLast() { set(u, undoable: false, known: undoDecisions.popLast()); notice = "Rückgängig gemacht" } }
-    func clearTray() { set(Dictionary(uniqueKeysWithValues: out.map { ($0, Mark?.none) })) }
+    func clearTray() { release(out) }
+    func release(_ ids: [String]) { set(Dictionary(uniqueKeysWithValues: ids.filter(isOut).map { ($0, Mark?.none) })) }
+    func confirmSuspects() { oldSingles = []; UserDefaults.standard.set(true, forKey: "vergroessertGeprueft") }
+    /// Zeitpunkt, ab dem ein Klick aufs Bild nicht mehr markiert
+    private func loadSuspects(_ st: Store) {
+        let d = UserDefaults.standard; guard !d.bool(forKey: "vergroessertGeprueft") else { return }
+        if d.object(forKey: "klickOeffnetSeit") == nil { d.set(Date(), forKey: "klickOeffnetSeit") }
+        oldSingles = (try? st.singleOuts(before: d.object(forKey: "klickOeffnetSeit") as! Date)) ?? []
+    }
 
     private func tally() {
         out = marks.filter { $0.value == .out && byID[$0.key] != nil }.keys.sorted { (byID[$0]!.created ?? .distantPast, $0) < (byID[$1]!.created ?? .distantPast, $1) }
@@ -334,8 +355,17 @@ final class AppModel {
         }
     }
     #if PRUEFSTAND
+    func suspectsUntil(_ d: Date) { oldSingles = (try? store?.singleOuts(before: d)) ?? [] }
+    func swap(source s: any PhotoSource) { source = s }
+    var sourceNow: (any PhotoSource)? { source }
     func set(release id: String, in g: PhotoGroup) { if canRelease(id, in: g) { toggleKeep(id, in: g) } }
     #endif
+    /// Ausdrücklich behalten, im Unterschied zum bloßen Vorschlag
+    func chosenIn(_ g: PhotoGroup, _ id: String) -> Bool { chosen(g).contains(id) }
+    func keepIn(_ g: PhotoGroup, _ id: String) {
+        // Einen Vorschlag oder die letzte Wahl ändert der Klick direkt, sonst gelten die Regeln der Gruppe.
+        if keepers(g).contains(id), !canRelease(id, in: g) { keep(id) } else { toggleKeep(id, in: g) }
+    }
     func canRelease(_ id: String, in g: PhotoGroup) -> Bool { marks[id] == .keep && keepers(g).count > 1 }
 
     // MARK: Löschen (einziger Aufrufer ist der Bestätigungsdialog)
@@ -558,8 +588,15 @@ final class AppModel {
     func showAlike(_ ids: [String], title: String) {
         let v = ids.compactMap(clip.vector)
         guard !v.isEmpty else { notice = "Für dieses Bild gibt es noch keinen Vektor"; return }
-        alike = Alike(title: title, seed: ids, center: VectorMath.center(v), faces: ids.contains { (byID[$0]?.metrics?.faces ?? 0) > 0 }, from: section == .alike ? alike.from : section)
+        if section != .alike { trail = [] }
+        trail.append(Place(section: section, alike: alike, reach: alikeReach, loupeID: loupeID, loupe: loupe))
+        alike = Alike(title: title, seed: ids, center: VectorMath.center(v), faces: ids.contains { (byID[$0]?.metrics?.faces ?? 0) > 0 })
         alikeReach = 0.4; fillAlike(); loupeID = nil; section = .alike
+    }
+    func goBack() {
+        guard let p = trail.popLast() else { section = .purpose; return }
+        alike = p.alike; alikeReach = p.reach; section = p.section
+        if let l = p.loupeID, byID[l] != nil { loupe = p.loupe; loupeID = l }
     }
     private func fillAlike() {
         let limit = Float(0.90 - 0.20 * alikeReach), faces = alike.faces, seed = Set(alike.seed)
@@ -682,7 +719,7 @@ final class AppModel {
     }
     func large(_ id: String, network: Bool) async -> LoadedImage {
         guard let source else { return LoadedImage(image: nil, inCloud: false) }
-        return await Task.detached(priority: .userInitiated) { await source.image(id, edge: 2600, network: network) }.value
+        return await Task.detached(priority: .userInitiated) { await PhotosLibrary.$mayCancel.withValue(true) { await source.image(id, edge: 2048, network: network) } }.valueOnCancel()
     }
 
     func show(_ id: String, in list: [String]) { loupe = list; loupeID = id }
@@ -692,6 +729,10 @@ final class AppModel {
     }
 }
 
+private extension Task where Failure == Never {
+    /// Reicht einen Abbruch an die losgelöste Aufgabe weiter, damit beim Blättern keine Downloads auflaufen.
+    func valueOnCancel() async -> Success { await withTaskCancellationHandler { await value } onCancel: { cancel() } }
+}
 private extension Task where Success == Void, Failure == Error {
     func valueWithCancellation() async throws { try await withTaskCancellationHandler { try await value } onCancel: { cancel() } }
 }

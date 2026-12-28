@@ -6,6 +6,12 @@ import LichtpultKit
 @MainActor
 enum Snapshots {
     static var query = ""
+    /// Tut so, als stünde die Maus über diesem Bild.
+    static var hover: String? { didSet { tick.n += 1 } }
+    @Observable final class Tick { var n = 0 }
+    static let tick = Tick()
+    static var spots: [String: CGRect] = [:]
+    static var watch: ((AppModel.Mark?) -> Void)?
     static func runIfAsked(_ m: AppModel) async {
         let env = ProcessInfo.processInfo.environment
         guard env["LICHTPULT_ORDNER"] != nil, let dir = env["LICHTPULT_BILDER"] else { return }
@@ -99,6 +105,36 @@ enum Snapshots {
             m.forgetLessons(); print("VERGESSEN:", m.decisions.isEmpty, m.preferences.isEmpty, "Marken bleiben:", !m.marks.isEmpty)
             m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.section = .overview
         }
+        // Bedienung: echte Mausklicks ins Fenster
+        do {
+            NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); for id in m.marks.keys where m.marks[id] == .keep { m.keep(id) }
+            m.section = .month(m.months.max { $0.total < $1.total }!.month); try? await Task.sleep(for: .seconds(1))
+            let ids = m.ids(in: m.months.max { $0.total < $1.total }!.month), first = ids[0]
+            func click(_ x: CGFloat, _ y: CGFloat) async {   // y von oben
+                let p = NSPoint(x: x, y: w.contentView!.superview!.bounds.height - y)
+                for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { w.sendEvent(NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
+                try? await Task.sleep(for: .seconds(0.6))
+            }
+            hover = first; await shot("hell-14-kachel")
+            let edge = spots[first]!; print("FLÄCHE", edge)
+            var steps: [AppModel.Mark?] = []; watch = { steps.append($0) }
+            await click(edge.midX, edge.midY); print("KLICK aufs Bild öffnet groß:", m.loupeID == first, "ohne Markierung:", m.marks[first] == nil, steps.count); await shot("hell-15-gross"); m.loupeID = nil; try? await Task.sleep(for: .seconds(0.4))
+            await click(edge.maxX - 7 - 3 - 28 - 2 - 14, edge.maxY - 7 - 3 - 14); print("KLICK Behalten:", m.marks[first] == .keep, "Schritte:", steps.map { $0?.rawValue ?? "-" }, "groß:", m.loupeID != nil); steps = []
+            await click(edge.maxX - 11 - 3 - 14, edge.maxY - 11 - 3 - 14); print("KLICK Weg:", m.marks[first] == .out, "Schritte:", steps.map { $0?.rawValue ?? "-" }, "groß:", m.loupeID != nil)
+            watch = nil; hover = nil; m.keep(ids[1]); m.toggle(ids[2]); hover = ids[3]; await shot("hell-16-zustaende")
+            NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-16-zustaende"); m.show(ids[1], in: ids); await shot("dunkel-15-gross"); m.loupeID = nil; NSApp.appearance = NSAppearance(named: .aqua); hover = nil
+            m.putOut(Array(ids[4...6])); m.suspectsUntil(.distantFuture); m.section = .tray; await shot("hell-17-ablage-pruefen"); print("PRÜFEN:", m.suspects.count, "von", m.out.count); m.confirmSuspects(); print("GEPRÜFT:", m.suspects.isEmpty, m.out.count); UserDefaults.standard.removeObject(forKey: "vergroessertGeprueft")
+            // Zurück: Filter, verschachteltes „Mehr davon“ und Großansicht
+            let o = m.purpose.occasions[1]; m.section = .purpose; m.purposeOnly = o.motif; m.purposeAnchor = o.id; m.showAlike(o.ids, title: "A"); let a = m.alike.ids
+            m.show(a[0], in: a); m.showAlike([a[0]], title: "B"); await shot("hell-18-mehr-davon"); m.goBack(); print("ZURÜCK 1:", m.section == .alike, m.alike.title == "A", m.alike.ids == a, m.loupeID == a[0]); m.loupeID = nil
+            m.goBack(); print("ZURÜCK 2:", m.section == .purpose, m.purposeOnly == o.motif); try? await Task.sleep(for: .seconds(1)); m.purposeOnly = nil
+            // iCloud: ein Bild, von dem hier nur eine kleine Vorschau liegt
+            let real = m.sourceNow!, cloud = CloudFake(real); m.swap(source: cloud); let c = m.items.first { $0.width >= 700 && $0.kind == .photo && m.marks[$0.id] == nil }!.id
+            m.show(c, in: [c]); try? await Task.sleep(for: .seconds(0.7)); await shot("hell-19-wolke-laedt"); try? await Task.sleep(for: .seconds(2.5)); await shot("hell-20-wolke-da")
+            print("ICLOUD: Abrufe mit Netz", cloud.loaded, "Markierung:", m.marks[c] == nil); m.loupeID = nil
+            cloud.offline = true; m.show(c, in: [c]); try? await Task.sleep(for: .seconds(3.5)); await shot("hell-21-wolke-weg"); m.loupeID = nil; m.swap(source: real)
+            m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.section = .overview
+        }
         let t0 = m.tuning, s0 = m.series.count; m.tuning.series = 0.95; m.tuning.gap = 30; try? await Task.sleep(for: .seconds(1.5))
         print("PARAMETER wirken:", s0, "->", m.series.count); m.tuning = t0; try? await Task.sleep(for: .seconds(1.5)); print("zurück:", m.series.count)
         if env["LICHTPULT_ABLAGE"] != nil {   // nur mit eigener Ablage, nie am echten Modell
@@ -138,5 +174,23 @@ enum Snapshots {
         }
         NSApp.terminate(nil)
     }
+}
+
+/// Verhält sich wie iCloud-Fotos mit „Speicher optimieren“: lokal nur klein, groß erst nach einer Weile.
+final class CloudFake: PhotoSource, @unchecked Sendable {
+    let base: any PhotoSource; var loaded = 0, offline = false
+    init(_ b: any PhotoSource) { base = b }
+    var isPhotosLibrary: Bool { base.isPhotosLibrary }
+    func list() async throws -> [Item] { try await base.list() }
+    func bytes(of id: String) -> Int64 { base.bytes(of: id) }
+    func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage {
+        guard edge > 400 else { return await base.image(id, edge: edge, network: false) }
+        if !network { return LoadedImage(image: await base.image(id, edge: 120, network: false).image, inCloud: true) }
+        loaded += 1; try? await Task.sleep(for: .seconds(2.5))
+        return offline ? LoadedImage(image: nil, inCloud: true) : await base.image(id, edge: edge, network: true)
+    }
+    func moveToTrash(_ ids: [String]) async throws { throw CancellationError() }
+    func replaced(among items: [Item]) -> [String] { base.replaced(among: items) }
+    func favorites(among ids: [String]) -> Set<String> { base.favorites(among: ids) }
 }
 #endif
