@@ -9,10 +9,13 @@ else
   FLAGS=(); BIN=.build/release; APP=${ZIEL:-build/Lichtpult.app}
 fi
 swift build -c release --product Lichtpult $FLAGS
-rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/Lichtpult.iconset
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp $BIN/Lichtpult "$APP/Contents/MacOS/"
-[[ -f build/Lichtpult.icns ]] || { swift scripts/icon.swift build/Lichtpult.iconset; iconutil -c icns build/Lichtpult.iconset -o build/Lichtpult.icns; }
-cp build/Lichtpult.icns "$APP/Contents/Resources/"
+# Lichtpult.icon ist die randlose Zeichnung, macOS schneidet sie selbst zu. Aus einer icns allein macht es bei kleinen Größen eine graue Kachel.
+SYMBOL=$(mktemp -d)
+xcrun actool Symbol/Lichtpult.icon --compile "$SYMBOL" --app-icon Lichtpult --platform macosx --target-device mac --minimum-deployment-target 26.0 --output-partial-info-plist "$SYMBOL/p.plist" --errors >/dev/null
+cp "$SYMBOL/Assets.car" "$APP/Contents/Resources/"; rm -rf "$SYMBOL"
+iconutil -c icns Symbol/Lichtpult.iconset -o "$APP/Contents/Resources/Lichtpult.icns"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -21,9 +24,10 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Lichtpult</string>
 <key>CFBundleExecutable</key><string>Lichtpult</string>
 <key>CFBundleIconFile</key><string>Lichtpult</string>
+<key>CFBundleIconName</key><string>Lichtpult</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.5</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>1.6</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>CFBundleDevelopmentRegion</key><string>de</string>
 <key>CFBundleLocalizations</key><array><string>de</string></array>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
