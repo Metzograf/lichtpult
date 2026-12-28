@@ -73,6 +73,32 @@ enum Snapshots {
             m.undo(); m.undo(); print("RÜCKGÄNGIG:", m.lessons.count, m.out.count); try? await Task.sleep(for: .seconds(1))
             print("WIEDER DA:", o.ids.allSatisfy { m.purpose.motif[$0] != nil }); NSApp.appearance = NSAppearance(named: .aqua)
         }
+        // Lernen: gespielte Vorliebe „Blumen und Vögel bleiben, Bälle und Instrumente gehen“
+        do {
+            NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons(); m.section = .forYou; await shot("hell-12-fuer-dich-start")
+            print("FRAGEN:", m.questions.count, "Vorschläge vor dem Lernen:", m.forYou.count)
+            func name(_ id: String) -> String { URL(fileURLWithPath: id).lastPathComponent }
+            let play = ["ball", "Ball", "Golf", "Hockey", "Tennis", "Soccer", "Bowling", "Target", "Drum", "Guitar", "Piano", "Violin", "Turntable", "zweck"]
+            func gone(_ id: String) -> Bool { play.contains { name(id).contains($0) } }
+            let all = m.items.filter { $0.kind == .photo && m.marks[$0.id] == nil && ($0.metrics?.p99 ?? 0) > 0.2 }.map(\.id).sorted()
+            let test = all.enumerated().filter { $0.offset % 4 == 0 }.map(\.element), learn = all.enumerated().filter { $0.offset % 4 != 0 }.map(\.element)
+            for id in learn { m.answer(id, keep: !gone(id)) }
+            try? await Task.sleep(for: .seconds(3)); m.fillForYou()
+            print("GELERNT:", m.decidedOut, "weg", m.decidedKeep, "behalten, Güte", m.taste?.quality ?? -1, "nützlich", m.taste?.isUseful ?? false)
+            let right = test.count { ((m.tasteValues[$0] ?? 0.5) > 0.5) == gone($0) }; print("UNBEKANNTE richtig:", right, "von", test.count)
+            print("VORSCHLÄGE:", m.forYou.count, "davon falsch:", m.forYou.filter { !gone($0) }.map(name)); m.forYouLimit = 0.6; await shot("hell-12-fuer-dich")
+            NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-12-fuer-dich"); NSApp.appearance = NSAppearance(named: .aqua)
+            let n = m.decisions.count; m.answer(m.questions[0], keep: true); print("NEU:", m.decisions.count == n + 1); m.undo(); print("ZURÜCKGENOMMEN:", m.decisions.count == n)
+            m.section = .tray; let x = m.out[0], w = m.decisions[x]?.weight; m.toggle(x); print("ZURÜCKGELEGT:", m.decisions[x] == nil); m.toggle(x); print("WIEDER ABGELEGT:", m.decisions[x]?.weight == w)
+            m.section = .settings; await shot("hell-13-lernen")
+            m.clearTray(); for id in m.marks.keys { m.keep(id) }
+            m.section = .series; let g = m.series[0], other = g.ids.first { $0 != g.best }!; m.toggleKeep(other, in: g); m.set(release: g.best, in: g)
+            let before = m.decisions.count; m.putOut(m.surplus(g)); print("STRECKE lehrt:", m.preferences[g.id]?.count ?? 0, "Gewicht", m.preferences[g.id]?.first?.weight ?? 0, "Überzählige keine Entscheidung:", m.decisions.count == before)
+            m.undo(); print("STRECKE zurück:", m.preferences[g.id] == nil)
+            m.learning = false; try? await Task.sleep(for: .seconds(1)); print("AUS:", m.taste == nil, m.tasteValues.isEmpty); m.learning = true
+            m.forgetLessons(); print("VERGESSEN:", m.decisions.isEmpty, m.preferences.isEmpty, "Marken bleiben:", !m.marks.isEmpty)
+            m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.section = .overview
+        }
         let t0 = m.tuning, s0 = m.series.count; m.tuning.series = 0.95; m.tuning.gap = 30; try? await Task.sleep(for: .seconds(1.5))
         print("PARAMETER wirken:", s0, "->", m.series.count); m.tuning = t0; try? await Task.sleep(for: .seconds(1.5)); print("zurück:", m.series.count)
         if env["LICHTPULT_ABLAGE"] != nil {   // nur mit eigener Ablage, nie am echten Modell

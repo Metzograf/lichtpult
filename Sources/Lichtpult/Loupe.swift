@@ -83,6 +83,7 @@ struct LoupeView: View {
                         meter("Schärfe", Double(1 - min(1, Judge.blurScore(m))), 1 - Double(model.judge.blurLimit))
                         meter("Helligkeit", Double(m.mean), nil)
                         meter("Bildwirkung", Double(m.aesthetic + 1) / 2, nil)
+                        if let v = model.tasteValues[item.id] { meter(v > 0.6 ? "Für dich eher weg" : v < 0.4 ? "Für dich eher behalten" : "Für dich unentschieden", Double(v), nil) }
                         if m.faces > 0 { meter(m.faces == 1 ? "Gesicht" : "\(m.faces) Gesichter", Double(m.faceQuality), nil) }
                     }.padding(.top, 24)
                     if m.analyzedPixels < 300 { Text("Es lag nur eine Minivorschau vor. Die Schärfe wurde deshalb nicht bewertet.").font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }

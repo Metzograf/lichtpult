@@ -24,6 +24,7 @@ struct LichtpultApp: App {
                 Button("Übersicht") { model.section = .overview }.keyboardShortcut("1")
                 Button("Strecken") { model.section = .series }.keyboardShortcut("2")
                 Button("Zweckfotos") { model.section = .purpose }.keyboardShortcut("4")
+                Button("Für dich") { model.section = .forYou }.keyboardShortcut("5")
                 Button("Suche") { model.section = .search }.keyboardShortcut("f")
                 Button("Ablage") { model.section = .tray }.keyboardShortcut("3")
             }
@@ -63,6 +64,7 @@ struct RootView: View {
         case .settings: SettingsView()
         case .purpose: PurposeView()
         case .alike: AlikeView()
+        case .forYou: ForYouView()
         }
     }
 }

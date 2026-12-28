@@ -4,7 +4,7 @@ import Photos
 import SwiftUI
 
 enum Section: Hashable {
-    case overview, finding(Finding), series, duplicates, search, month(Date), tray, settings, purpose, alike
+    case overview, finding(Finding), series, duplicates, search, month(Date), tray, settings, purpose, alike, forYou
 }
 
 extension Finding {
@@ -84,6 +84,27 @@ final class AppModel {
     var modelError: String?
     private(set) var searchable = 0
 
+    // Persönliches Modell
+    var learning = UserDefaults.standard.object(forKey: "lernen") as? Bool ?? true { didSet { if learning != oldValue { UserDefaults.standard.set(learning, forKey: "lernen"); retrain(after: 0); refreshPurpose() } } }
+    private(set) var decisions: [String: Decision] = [:]
+    private(set) var preferences: [String: [Preference]] = [:]     // nach Strecke
+    private(set) var taste: Taste?
+    private(set) var pickRule: PickRule?
+    private(set) var tasteValues: [String: Float] = [:]
+    /// Vorschläge und Fragen, eingefroren solange die Seite offen ist
+    private(set) var forYou: [String] = []
+    private(set) var questions: [String] = []
+    /// So viele Entscheidungen kamen dazu, seit die Seite sortiert wurde.
+    private(set) var newSince = 0
+    var forYouLimit = 0.75 { didSet { if forYouLimit != oldValue { fillForYou() } } }
+    var forYouFaces = false { didSet { if forYouFaces != oldValue { fillForYou() } } }
+    /// Im Einsatz: die gelernte Regel nur, wenn sie nachweislich besser trifft.
+    private var pick = PickRule()
+    @ObservationIgnored private var stash: [String: Decision] = [:]
+    @ObservationIgnored private var undoDecisions: [[String: Decision?]] = []
+    @ObservationIgnored private var trainTask: Task<Void, Never>?
+    @ObservationIgnored private var seriesOf: [String: Int] = [:]
+
     // Zweckfotos
     private(set) var purpose = PurposeResult()
     private(set) var purposeReady = false
@@ -160,12 +181,14 @@ final class AppModel {
         source = s; phase = .ready; section = .overview
         items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil
         purposeTask?.cancel(); purpose = .init(); purposeReady = false; lessons = []; alike = .init()
+        trainTask?.cancel(); decisions = [:]; preferences = [:]; taste = nil; pickRule = nil; tasteValues = [:]; forYou = []; questions = []; newSince = 0; pick = .init(); stash = [:]; undoDecisions = []; seriesOf = [:]
         thumbs.removeAllObjects()
         do {
             let st = try Store(url: Self.support.appending(path: "\(db).sqlite"))
             store = st
             items = try st.items(); marks = try st.marks().compactMapValues(Mark.init)
             vision = try st.vectors(.vision); clip = try st.vectors(activeModel.kind, dim: activeModel.dimensions); deleted = try st.deleted(); lessons = try st.lessons(activeModel.kind)
+            decisions = Dictionary(try st.decisions(activeModel.kind).map { ($0.item.id, $0) }, uniquingKeysWith: { a, _ in a }); preferences = Dictionary(grouping: try st.preferences(), by: \.group)
         } catch { store = nil; reindex(); scanError = error.localizedDescription; return }
         reindex(); derive(after: 0)
         let run = generation
@@ -234,13 +257,15 @@ final class AppModel {
         deriveTask = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             if Task.isCancelled { return }
-            let items = items, vectors = vision, judge = judge, options = tuning.options, full = !scanning
-            let r = await Task.detached(priority: .userInitiated) { Derived(items, vectors, judge, options, duplicates: full) }.value
+            let items = items, vectors = vision, judge = judge, options = tuning.options, pick = pick, full = !scanning
+            let r = await Task.detached(priority: .userInitiated) { Derived(items, vectors, judge, options, pick, duplicates: full) }.value
             if Task.isCancelled { return }
             findings = r.findings; series = r.series; months = r.months
             if full { duplicates = r.duplicates }
+            seriesOf = [:]; for (n, g) in series.enumerated() { for id in g.ids { seriesOf[id] = n } }
             deriveTask = nil
-            refreshPurpose()
+            if full { adoptOldMarks() }
+            refreshPurpose(); retrain(after: 0.3)
         }
     }
 
@@ -261,16 +286,18 @@ final class AppModel {
     }
     func keep(_ id: String) { set([id: marks[id] == .keep ? nil : .keep]) }
 
-    private func set(_ c: [String: Mark?], undoable: Bool = true) {
+    private func set(_ c: [String: Mark?], undoable: Bool = true, known: [String: Decision?]? = nil) {
         guard !c.isEmpty else { return }
         learn(c)
-        if undoable { undoStack.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, marks[$0]) })) }
+        if undoable { undoStack.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, marks[$0]) })); undoDecisions.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, decisions[$0]) })) }
         for (id, m) in c { marks[id] = m }
+        if let known { apply(known) } else { decide(c) }
+        preferFrom(c.keys)
         do { try store?.setMarks(c.mapValues { $0?.rawValue }) } catch { scanError = error.localizedDescription }
         tally()
     }
     var canUndo: Bool { !undoStack.isEmpty }
-    func undo() { if let u = undoStack.popLast() { set(u, undoable: false); notice = "Rückgängig gemacht" } }
+    func undo() { if let u = undoStack.popLast() { set(u, undoable: false, known: undoDecisions.popLast()); notice = "Rückgängig gemacht" } }
     func clearTray() { set(Dictionary(uniqueKeysWithValues: out.map { ($0, Mark?.none) })) }
 
     private func tally() {
@@ -288,7 +315,7 @@ final class AppModel {
         if !c.isEmpty { return Set(c) }
         if !isOut(g.best) { return [g.best] }
         let open = g.ids.filter { !isOut($0) }.compactMap { byID[$0] }
-        return Set(open.max { Judge.quality($0) < Judge.quality($1) }.map { [$0.id] } ?? [])
+        return Set(open.max { pick.quality($0) < pick.quality($1) }.map { [$0.id] } ?? [])
     }
     func surplus(_ g: PhotoGroup) -> [String] { let k = keepers(g); return g.ids.filter { !k.contains($0) } }
     /// Beliebig viele Bilder einer Gruppe behalten. Der Vorschlag bleibt dabei erhalten, bis man ihn selbst abwählt.
@@ -303,6 +330,9 @@ final class AppModel {
             set(c)
         }
     }
+    #if PRUEFSTAND
+    func set(release id: String, in g: PhotoGroup) { if canRelease(id, in: g) { toggleKeep(id, in: g) } }
+    #endif
     func canRelease(_ id: String, in g: PhotoGroup) -> Bool { marks[id] == .keep && keepers(g).count > 1 }
 
     // MARK: Löschen (einziger Aufrufer ist der Bestätigungsdialog)
@@ -343,7 +373,7 @@ final class AppModel {
             try await source.moveToTrash(ids)
             do { try store.forget(ids) } catch { scanError = error.localizedDescription }
             do { try store.logDeletion(count: ids.count, bytes: size); deleted = try store.deleted() } catch { scanError = error.localizedDescription }
-            undoStack = []
+            undoStack = []; undoDecisions = []
             dropped(ids)
             notice = "\(Fmt.pictures(ids.count)) gelöscht, \(Fmt.bytes(size))"
         } catch {
@@ -355,6 +385,127 @@ final class AppModel {
         if resume { scan() }
     }
 
+    // MARK: Persönliches Modell
+
+    private var inGroups: Bool { section == .series || section == .duplicates }
+
+    /// Was zählt als Entscheidung? Überzählige aus Strecken nicht: Sie waren doppelt, nicht unerwünscht.
+    private func decide(_ c: [String: Mark?]) {
+        var new: [String: Decision?] = [:]
+        // Wer viele Bilder auf einmal ablegt, hat nicht jedes einzeln beurteilt.
+        let bulk = min(1, max(0.1, 30 / Float(c.count))) * (section == .forYou && c.count > 1 ? 0.3 : 1)
+        for (id, m) in c {
+            guard let m else { if let d = decisions[id] { stash[id] = d; new[id] = Decision?.none }; continue }
+            guard learning, let i = byID[id], i.kind == .photo else { continue }
+            if m == .out, inGroups { if decisions[id] != nil { new[id] = Decision?.none }; continue }
+            if section == .tray, m == .out { if let d = stash[id] { new[id] = d }; continue }   // nur zurückgeholt
+            new[id] = Decision(item: i, vector: clip.vector(id) ?? [], keep: m == .keep, weight: inGroups ? 0.5 : bulk)
+        }
+        apply(new)
+    }
+    private func apply(_ new: [String: Decision?]) {
+        guard !new.isEmpty else { return }
+        for (id, d) in new { decisions[id] = d }
+        newSince += new.count
+        do { try store?.decide(new, kind: activeModel.kind) } catch { scanError = error.localizedDescription }
+        retrain(after: 1)
+    }
+
+    /// Eine Strecke lehrt etwas, sobald alles außer den behaltenen Bildern in der Ablage liegt.
+    private func preferFrom(_ ids: some Sequence<String>) {
+        let touched = Set(ids.compactMap { seriesOf[$0] }).filter(series.indices.contains)
+        guard !touched.isEmpty else { return }
+        var new: [Preference] = [], keys: [String] = []
+        for n in touched {
+            let g = series[n], k = keepers(g), out = g.ids.filter(isOut)
+            guard section == .series || preferences[g.id] != nil else { continue }
+            keys.append(g.id)
+            guard learning, !k.isEmpty, !out.isEmpty, k.count + out.count == g.ids.count else { continue }
+            let own: Float = k.contains(g.best) ? 0.25 : 1
+            new += k.flatMap { w in out.compactMap { l in byID[w].flatMap { a in byID[l].map { Preference(win: a, lose: $0, weight: own, group: g.id) } } } }.prefix(40)
+        }
+        guard !keys.isEmpty else { return }
+        for g in keys { preferences[g] = nil }
+        for p in new { preferences[p.group, default: []].append(p) }
+        do { try store?.prefer(new, groups: keys) } catch { scanError = error.localizedDescription }
+        retrain(after: 1)
+    }
+
+    /// Einmalig: Markierungen aus früheren Versionen übernehmen.
+    private func adoptOldMarks() {
+        guard learning, let store, !store.adopted else { return }
+        let grouped = Set((series + duplicates).flatMap(\.ids)); var new: [String: Decision?] = [:]
+        for (id, m) in marks where decisions[id] == nil {
+            guard let i = byID[id], i.kind == .photo, m == .keep || !grouped.contains(id) else { continue }
+            new[id] = Decision(item: i, vector: clip.vector(id) ?? [], keep: m == .keep, weight: 0.5)
+        }
+        for l in lessons where byID[l.id] == nil && decisions[l.id] == nil {   // schon gelöscht, nur der Vektor ist noch da
+            new[l.id] = Decision(item: Item(id: l.id, name: "", created: nil, modified: nil, width: 0, height: 0), vector: l.vector, keep: l.keep, weight: 0.5)
+        }
+        store.adopted = true; apply(new)
+    }
+
+    private func retrain(after delay: Double) {
+        trainTask?.cancel()
+        trainTask = Task {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if Task.isCancelled { return }
+            let on = learning, index = clip, items = items, marks = marks, pairs = preferences.values.flatMap { $0 }
+            let known = decisions.values.map { d in var d = d; if let v = index.vector(d.item.id) { d.vector = v }; return d }
+            let taken = Set(decisions.keys)
+            let r = await Task.detached(priority: .userInitiated) { () -> (Taste?, PickRule?, [String: Float]) in
+                guard on else { return (nil, nil, [:]) }
+                let photos = items.filter { $0.kind == .photo && $0.state == .analyzed && !taken.contains($0.id) && index.row[$0.id] != nil }.sorted { $0.id < $1.id }
+                let liked = photos.filter(\.favorite).prefix(300).map { Decision(item: $0, vector: index.vector($0.id)!, keep: true, weight: 0.3, implied: true) }
+                let free = photos.filter { !$0.favorite && marks[$0.id] == nil }, step = max(1, free.count / 800)
+                let t = Taste.train(known + liked, background: stride(from: 0, to: free.count, by: step).map { (free[$0], index.vector(free[$0].id)!) })
+                return (t, PickRule.train(pairs), t?.isUseful == true ? t!.values(items, index) : [:])
+            }.value
+            if Task.isCancelled { return }
+            taste = r.0; pickRule = r.1; tasteValues = r.2
+            if section != .forYou { fillForYou() }
+            if !inGroups { usePickRule() }
+        }
+    }
+    /// Nicht mitten in der Durchsicht: Der Vorschlag soll nicht unter dem Mauszeiger wechseln.
+    func usePickRule() {
+        let p = pickRule?.isBetter == true ? pickRule! : PickRule()
+        if p != pick { pick = p; derive(after: 0) }
+    }
+
+    /// Was hier nie steht: Favoriten, schon Entschiedenes, mögliche Nachweise und alles aus den letzten 30 Tagen.
+    private func eligible(_ i: Item, _ newest: Date) -> Bool {
+        i.kind == .photo && i.state == .analyzed && !i.favorite && marks[i.id] == nil && decisions[i.id] == nil && !purpose.held.contains(i.id) && (i.created ?? .distantFuture) < newest
+    }
+    func fillForYou() {
+        newSince = 0
+        let newest = Date().addingTimeInterval(-30 * 86400), pool = items.filter { eligible($0, newest) }
+        let limit = Float(forYouLimit)
+        forYou = pool.filter { (tasteValues[$0.id] ?? 0) >= limit && (forYouFaces || ($0.metrics?.faces ?? 1) == 0) }
+            .sorted { (tasteValues[$0.id]!, $0.id) > (tasteValues[$1.id]!, $1.id) }.prefix(500).map(\.id)
+        // Fragen: Am meisten lehrt, wo das Modell schwankt. Vorher eine Mischung aus Zweckfotos und beliebigen Bildern.
+        var ranked: [Item]
+        if tasteValues.isEmpty {
+            let mixed = pool.shuffled(), a = mixed.filter { purpose.motif[$0.id] != nil }.prefix(150), b = mixed.filter { purpose.motif[$0.id] == nil }.prefix(300)
+            ranked = (0..<max(a.count, b.count)).flatMap { n in [a.dropFirst(n).first, b.dropFirst(n).first].compactMap { $0 } }
+        } else { ranked = Array(pool.sorted { (abs(tasteValues[$0.id] ?? 0.5) - 0.5).magnitude < (abs(tasteValues[$1.id] ?? 0.5) - 0.5).magnitude }.prefix(400)) }
+        var picked: [Item] = []
+        for i in ranked where clip.row[i.id] != nil && picked.count < 40 { if !picked.suffix(12).contains(where: { (clip.similarity($0.id, i.id) ?? 0) > 0.8 }) { picked.append(i) } }
+        questions = picked.map(\.id)
+    }
+    func answer(_ id: String, keep: Bool) { questions.removeAll { $0 == id }; set([id: keep ? .keep : .out]); if questions.count < 6 { fillForYou() } }
+    func skip(_ id: String) { questions.removeAll { $0 == id }; if questions.count < 6 { fillForYou() } }
+
+    var decidedOut: Int { decisions.values.count { !$0.keep && !$0.vector.isEmpty } }
+    var decidedKeep: Int { decisions.values.count { $0.keep && !$0.vector.isEmpty } }
+    /// Motive, bei denen deine Vorlieben am deutlichsten sind
+    var tasteMotifs: (out: [String], keep: [String]) {
+        var sum: [String: (Float, Int)] = [:]
+        for (id, m) in purpose.motif { if let v = tasteValues[id] { sum[m, default: (0, 0)].0 += v; sum[m]!.1 += 1 } }
+        let r = sum.filter { $0.value.1 >= 5 }.map { ($0.key, $0.value.0 / Float($0.value.1)) }.sorted { $0.1 > $1.1 }
+        return (r.prefix(3).filter { $0.1 > 0.6 }.compactMap { Motif.named($0.0)?.title }, r.suffix(3).reversed().filter { $0.1 < 0.4 }.compactMap { Motif.named($0.0)?.title })
+    }
+
     // MARK: Zweckfotos
 
     /// Ordnet neu zu, ohne Bilder noch einmal anzufassen. Was du gerade bearbeitest, bleibt dabei an seinem Platz.
@@ -364,7 +515,7 @@ final class AppModel {
         purposeTask = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             if Task.isCancelled { return }
-            let items = items, index = clip, lessons = lessons, options = purposeOptions
+            let items = items, index = clip, lessons = learning ? lessons : [], options = purposeOptions
             let keep = Set(marks.filter { $0.value == .keep }.keys), shown = purpose.motif, staying = section == .purpose && purposeSeen
             let pinned = Set(shown.keys.filter { isOut($0) || (staying && keep.contains($0)) })
             let r = await Task.detached(priority: .userInitiated) { Purpose.find(items, index, texts, lessons: lessons, keep: keep, pinned: pinned, options) }.value
@@ -390,7 +541,7 @@ final class AppModel {
         let known = Set(lessons.map(\.id)), similar = section == .alike ? Set(alike.ids) : []
         var new: [Lesson] = [], gone: [String] = []
         for (id, m) in c where purpose.motif[id] != nil || similar.contains(id) || known.contains(id) {
-            if let m, let v = clip.vector(id) { new.append(Lesson(id: id, keep: m == .keep, vector: v)) } else if m == nil { gone.append(id) }
+            if let m, learning, let v = clip.vector(id) { new.append(Lesson(id: id, keep: m == .keep, vector: v)) } else if m == nil { gone.append(id) }
         }
         guard !new.isEmpty || !gone.isEmpty else { return }
         let changed = Set(new.map(\.id) + gone)
@@ -398,7 +549,7 @@ final class AppModel {
         do { try store?.learn(new, forget: gone, kind: activeModel.kind) } catch { scanError = error.localizedDescription }
     }
     func forgetLessons() {
-        do { try store?.forgetLessons(); lessons = []; notice = "Gelerntes vergessen"; refreshPurpose() } catch { scanError = error.localizedDescription }
+        do { try store?.forgetLessons(); store?.adopted = true; lessons = []; decisions = [:]; preferences = [:]; stash = [:]; undoDecisions = undoDecisions.map { $0.mapValues { _ in nil } }; retrain(after: 0); notice = "Gelerntes vergessen"; refreshPurpose() } catch { scanError = error.localizedDescription }
     }
 
     func showAlike(_ ids: [String], title: String) {
@@ -476,7 +627,7 @@ final class AppModel {
             do { clip = try store?.vectors(m.kind, dim: m.dimensions) ?? VectorIndex(dim: m.dimensions) } catch { modelError = error.localizedDescription; scan(); return }
             activeModel = m; siglip = nil; searchable = clip.count
             purposeTask?.cancel(); purposeTexts = nil; purpose = .init(); purposeReady = false
-            do { lessons = try store?.lessons(m.kind) ?? [] } catch { modelError = error.localizedDescription }
+            do { lessons = try store?.lessons(m.kind) ?? []; decisions = Dictionary(try store?.decisions(m.kind).map { ($0.item.id, $0) } ?? [], uniquingKeysWith: { a, _ in a }) } catch { modelError = error.localizedDescription }
             UserDefaults.standard.set(m.id, forKey: "modell")
         }
         await loadModel(); scan()
@@ -547,7 +698,7 @@ struct Derived: Sendable {
     var series: [PhotoGroup] = [], duplicates: [PhotoGroup] = []
     var months: [AppModel.MonthBar] = []
 
-    init(_ items: [Item], _ vectors: VectorIndex, _ judge: Judge, _ options: Grouping.Options, duplicates full: Bool) {
+    init(_ items: [Item], _ vectors: VectorIndex, _ judge: Judge, _ options: Grouping.Options, _ pick: PickRule, duplicates full: Bool) {
         var f: [Finding: [Item]] = [:], m: [Date: AppModel.MonthBar] = [:]
         let cal = Calendar.current
         for i in items {
@@ -569,7 +720,7 @@ struct Derived: Sendable {
             }.map(\.id)
         }
         months = m.values.sorted { $0.month < $1.month }
-        series = Grouping.series(items, vectors, options)
-        if full { duplicates = Grouping.duplicates(items, vectors, series: series, judge: judge, options) }
+        series = Grouping.series(items, vectors, options, pick: pick)
+        if full { duplicates = Grouping.duplicates(items, vectors, series: series, judge: judge, options, pick: pick) }
     }
 }

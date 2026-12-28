@@ -21,7 +21,7 @@ struct Thumb: View {
 /// Ein Bild auf dem Kontaktbogen: Klick markiert, Doppelklick oder Leertaste öffnet die Lupe.
 struct Frame: View {
     @Environment(AppModel.self) private var model
-    let id: String; let list: [String]; var focused = false; var caption: String?
+    let id: String; let list: [String]; var focused = false; var caption: String?; var keepable = false
     @State private var hover = false
     var body: some View {
         let out = model.isOut(id), item = model.byID[id]
@@ -38,7 +38,14 @@ struct Frame: View {
                         .buttonStyle(.plain).padding(6).help("In der Lupe ansehen")
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if keepable, hover, model.marks[id] != .keep {
+                    Button { model.keep(id) } label: { Text("Behalten").font(.system(size: 11, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 8).frame(height: 24).background(.black.opacity(0.62), in: .capsule) }
+                        .buttonStyle(.plain).padding(6).help("Behalten (K)")
+                }
+            }
             .clipShape(.rect(cornerRadius: 3))
+            .overlay { if keepable { Drawn(shape: GreaseRing(seed: id), on: model.marks[id] == .keep, color: Ink.ochre, width: 4).padding(1) } }
             .overlay { if focused { RoundedRectangle(cornerRadius: 5).strokeBorder(Ink.accent, lineWidth: 2.5).padding(-4) } }
             .contentShape(.rect).onHover { hover = $0 }
             .animation(.easeOut(duration: 0.16), value: out)
@@ -64,7 +71,7 @@ struct ContactSheet: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                     ForEach(ids, id: \.self) { id in
-                        Frame(id: id, list: ids, focused: focused && cursor == id, caption: model.byID[id].flatMap { caption?($0) })
+                        Frame(id: id, list: ids, focused: focused && cursor == id, caption: model.byID[id].flatMap { caption?($0) }, keepable: true)
                             .aspectRatio(1, contentMode: .fit).id(id)
                             .onTapGesture(count: 2) { cursor = id; model.show(id, in: ids) }
                             .simultaneousGesture(TapGesture().onEnded { cursor = id; focused = true; model.toggle(id) })
@@ -80,6 +87,7 @@ struct ContactSheet: View {
                 return .handled
             }
             .onKeyPress(.space) { if let c = cursor { model.show(c, in: ids) }; return .handled }
+            .onKeyPress("k") { if let c = cursor { model.keep(c) }; return .handled }
             .onKeyPress("x") { if let c = cursor { model.toggle(c) }; return .handled }
         }
     }

@@ -20,6 +20,9 @@ public final class Store: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS marks(id TEXT PRIMARY KEY, mark TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS deletions(at REAL NOT NULL, count INTEGER NOT NULL, bytes INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS lessons(id TEXT, kind TEXT, keep INTEGER NOT NULL, at REAL NOT NULL, data BLOB NOT NULL, PRIMARY KEY(id, kind));
+        CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY, keep INTEGER NOT NULL, weight REAL NOT NULL, at REAL NOT NULL, item BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS decision_vectors(id TEXT, kind TEXT, data BLOB NOT NULL, PRIMARY KEY(id, kind));
+        CREATE TABLE IF NOT EXISTS preferences(grp TEXT, win TEXT, lose TEXT, at REAL NOT NULL, data BLOB NOT NULL, PRIMARY KEY(grp, win, lose));
         """)
     }
     deinit { sqlite3_close_v2(db) }
@@ -73,7 +76,7 @@ public final class Store: @unchecked Sendable {
                     if let before, before.modified != item.modified {
                         try run("DELETE FROM marks WHERE id=? AND mark='out'", { self.text($0, 1, item.id) })
                         try run("DELETE FROM vectors WHERE id=?", { self.text($0, 1, item.id) })
-                        try run("DELETE FROM lessons WHERE id=?", { self.text($0, 1, item.id) })
+                        for t in ["lessons", "decisions", "decision_vectors"] { try run("DELETE FROM \(t) WHERE id=?", { self.text($0, 1, item.id) }) }
                     }
                 }
                 try run("INSERT OR REPLACE INTO items VALUES(?,?)", { self.text($0, 1, item.id); self.blob($0, 2, d) })
@@ -144,7 +147,55 @@ public final class Store: @unchecked Sendable {
         })
         return out
     }
-    public func forgetLessons() throws { lock.lock(); defer { lock.unlock() }; try exec("DELETE FROM lessons") }
+    public func forgetLessons() throws { lock.lock(); defer { lock.unlock() }; try exec("BEGIN; DELETE FROM lessons; DELETE FROM decisions; DELETE FROM decision_vectors; DELETE FROM preferences; COMMIT") }
+
+    /// Entscheidungen für das persönliche Modell. `nil` nimmt eine zurück. Auch sie überdauern das Löschen des Bildes.
+    public func decide(_ c: [String: Decision?], kind: VectorKind, at: Date = Date()) throws {
+        let enc = JSONEncoder()
+        try transaction {
+            for (id, d) in c {
+                for t in ["decisions", "decision_vectors"] { try run("DELETE FROM \(t) WHERE id=?", { self.text($0, 1, id) }) }
+                guard let d else { continue }
+                var i = d.item; i.name = ""; let raw = try enc.encode(i), v = d.vector.withUnsafeBytes { Data($0) }
+                try run("INSERT INTO decisions VALUES(?,?,?,?,?)", { self.text($0, 1, id); sqlite3_bind_int64($0, 2, d.keep ? 1 : 0); sqlite3_bind_double($0, 3, Double(d.weight)); sqlite3_bind_double($0, 4, at.timeIntervalSince1970); self.blob($0, 5, raw) })
+                if !d.vector.isEmpty { try run("INSERT INTO decision_vectors VALUES(?,?,?)", { self.text($0, 1, id); self.text($0, 2, kind.rawValue); self.blob($0, 3, v) }) }
+            }
+        }
+    }
+    /// Die jüngsten Entscheidungen. Der Vektor kommt vom gewünschten Modell, wenn es das Bild kennt, sonst ist er leer.
+    public func decisions(_ kind: VectorKind, limit: Int = 4000) throws -> [Decision] {
+        lock.lock(); defer { lock.unlock() }
+        var out: [Decision] = []; let dec = JSONDecoder()
+        try run("SELECT d.item, d.keep, d.weight, COALESCE(a.data, b.data) FROM decisions d LEFT JOIN vectors a ON a.id=d.id AND a.kind=?1 LEFT JOIN decision_vectors b ON b.id=d.id AND b.kind=?1 ORDER BY d.at DESC LIMIT ?2",
+                { self.text($0, 1, kind.rawValue); sqlite3_bind_int64($0, 2, Int64(limit)) }, row: { s in
+            guard let i = try? dec.decode(Item.self, from: self.column(s, 0)) else { return }
+            let v = sqlite3_column_type(s, 3) == SQLITE_NULL ? [] : self.column(s, 3).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            out.append(Decision(item: i, vector: v, keep: sqlite3_column_int64(s, 1) == 1, weight: Float(sqlite3_column_double(s, 2))))
+        })
+        return out
+    }
+    /// Ersetzt, was aus den genannten Strecken gelernt wurde.
+    public func prefer(_ new: [Preference], groups: [String], at: Date = Date()) throws {
+        let enc = JSONEncoder()
+        try transaction {
+            for g in groups { try run("DELETE FROM preferences WHERE grp=?", { self.text($0, 1, g) }) }
+            for var p in new {
+                p.win.name = ""; p.lose.name = ""; let raw = try enc.encode(p)
+                try run("INSERT OR REPLACE INTO preferences VALUES(?,?,?,?,?)", { self.text($0, 1, p.group); self.text($0, 2, p.win.id); self.text($0, 3, p.lose.id); sqlite3_bind_double($0, 4, at.timeIntervalSince1970); self.blob($0, 5, raw) })
+            }
+        }
+    }
+    public func preferences(limit: Int = 6000) throws -> [Preference] {
+        lock.lock(); defer { lock.unlock() }
+        var out: [Preference] = []; let dec = JSONDecoder()
+        try run("SELECT data FROM preferences ORDER BY at DESC LIMIT ?", { sqlite3_bind_int64($0, 1, Int64(limit)) }, row: { s in if let p = try? dec.decode(Preference.self, from: self.column(s, 0)) { out.append(p) } })
+        return out
+    }
+    /// Ob Markierungen aus früheren Versionen schon als Entscheidungen übernommen sind
+    public var adopted: Bool {
+        get { lock.lock(); defer { lock.unlock() }; var v = 0; try? run("PRAGMA user_version", row: { v = Int(sqlite3_column_int64($0, 0)) }); return v >= 1 }
+        set { lock.lock(); defer { lock.unlock() }; try? exec("PRAGMA user_version=\(newValue ? 1 : 0)") }
+    }
 
     public func marks() throws -> [String: String] {
         lock.lock(); defer { lock.unlock() }

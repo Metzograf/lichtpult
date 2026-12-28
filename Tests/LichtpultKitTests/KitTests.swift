@@ -179,4 +179,44 @@ final class KitTests: XCTestCase {
         let p = Motif.all.flatMap(\.prompts) + Motif.memories; XCTAssertEqual(Set(p).count, p.count)
         XCTAssertTrue(Motif.all.allSatisfy { $0.holdMonths >= 1 && !$0.prompts.isEmpty })
     }
+
+    private func noisy(_ a: Int, _ rng: inout SystemRandomNumberGenerator) -> [Float] { var v = (0..<768).map { _ in Float.random(in: -0.03...0.03, using: &rng) }; v[a] += 0.6; v[9] += 0.7; return VectorMath.normalized(v) }
+    func testTasteLearnsPatternButNotNoise() {
+        var rng = SystemRandomNumberGenerator()
+        func make(_ n: Int, _ axis: Int, _ keep: Bool, _ tag: String) -> [Decision] { (0..<n).map { Decision(item: item("\(tag)\($0)", Double($0) * 86400), vector: noisy(axis, &rng), keep: keep) } }
+        let d = make(40, 1, false, "w") + make(40, 2, true, "b")
+        let t = Taste.train(d, background: [])!
+        XCTAssertTrue(t.isUseful); XCTAssertGreaterThan(t.value(item("x"), noisy(1, &rng)), 0.7); XCTAssertLessThan(t.value(item("x"), noisy(2, &rng)), 0.3)
+        var v = VectorIndex(); let probe = noisy(1, &rng); v.set("fuell", noisy(3, &rng)); v.set("p", probe)
+        XCTAssertEqual(t.values([item("p")], v)["p"]!, t.value(item("p"), probe), accuracy: 1e-4)
+        XCTAssertNil(Taste.train(Array(d.prefix(60)), background: []))                                   // zu wenig Behaltenes
+        XCTAssertNil(Taste.train(Array(d.prefix(60)) + make(200, 2, true, "f").map { var x = $0; x.implied = true; return x }, background: []))   // Favoriten zählen nicht mit
+        let same = make(60, 1, false, "w") + make(60, 1, true, "b"); XCTAssertLessThan(Taste.train(same, background: [])!.quality, 0.7)
+        XCTAssertEqual(Taste.auc([1, 2, 2, 3], [false, true, false, true]), 0.875, accuracy: 1e-9)
+    }
+    func testPickRuleLearnsOnlyWhenBetter() {
+        func pairs(_ n: Int, _ winBright: Bool) -> [Preference] { (0..<n).map { g in
+            let a = item("a\(g)") { $0.mean = 0.7; $0.blur = 0.35 }, b = item("b\(g)") { $0.mean = 0.3; $0.blur = 0.2 }
+            return Preference(win: winBright ? a : b, lose: winBright ? b : a, weight: 1, group: "g\(g)") } }
+        XCTAssertNil(PickRule.train(pairs(14, true)))
+        let r = PickRule.train(pairs(40, true))!; XCTAssertTrue(r.isBetter); XCTAssertTrue(r.changes.more.contains("heller"))
+        XCTAssertFalse(PickRule.train(pairs(40, false))!.isBetter)                                         // feste Bewertung stimmt schon
+        let i = item("q", fav: false) { $0.blur = 0.3; $0.aesthetic = 0.4; $0.faces = 1; $0.faceQuality = 0.6 }; XCTAssertEqual(PickRule().quality(i), Judge.quality(i), accuracy: 1e-4)
+        let two = [item("hell", 0) { $0.mean = 0.7; $0.blur = 0.35 }, item("scharf", 5) { $0.mean = 0.3; $0.blur = 0.2 }]; var v = VectorIndex(); for x in two { v.set(x.id, vec(1, 0)) }
+        XCTAssertEqual(Grouping.series(two, v)[0].best, "scharf"); XCTAssertEqual(Grouping.series(two, v, pick: r)[0].best, "hell")
+    }
+    func testDecisionsSurviveDeletionAndReset() throws {
+        let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
+        do {
+            let s = try Store(url: u); XCTAssertFalse(s.adopted); s.adopted = true
+            try s.save([(item("a"), [.siglip: vec(1, 0)]), (item("b"), [.siglip: vec(0, 1), .so400m: [Float](repeating: 1, count: 1152)])]); try s.setMarks(["b": "keep"])
+            try s.decide(["a": Decision(item: item("a"), vector: vec(1, 0), keep: false, weight: 0.3), "b": Decision(item: item("b"), vector: vec(0, 1), keep: true), "c": Decision(item: item("c"), vector: vec(1, 1), keep: true)], kind: .siglip)
+            try s.decide(["c": nil], kind: .siglip); try s.prefer([Preference(win: item("b"), lose: item("a"), weight: 1, group: "g")], groups: ["g"]); try s.forget(["a"])
+        }
+        let s = try Store(url: u), d = Dictionary(uniqueKeysWithValues: try s.decisions(.siglip).map { ($0.item.id, $0) })
+        XCTAssertTrue(s.adopted); XCTAssertEqual(Set(d.keys), ["a", "b"]); XCTAssertEqual(d["a"]!.vector, vec(1, 0)); XCTAssertEqual(d["a"]!.weight, 0.3); XCTAssertEqual(d["a"]!.item.name, "")
+        XCTAssertEqual(try s.decisions(.so400m).first { $0.item.id == "b" }?.vector.count, 1152); XCTAssertEqual(try s.preferences().count, 1)
+        try s.prefer([], groups: ["g"]); XCTAssertTrue(try s.preferences().isEmpty)
+        try s.forgetLessons(); XCTAssertTrue(try s.decisions(.siglip).isEmpty); XCTAssertEqual(try s.items().count, 1); XCTAssertEqual(try s.marks(), ["b": "keep"])
+    }
 }

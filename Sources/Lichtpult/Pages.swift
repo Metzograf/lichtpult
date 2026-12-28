@@ -211,7 +211,7 @@ struct GroupsView: View {
             }
             if groups.isEmpty { Empty(title: all.isEmpty ? "Keine Gruppen gefunden" : "Alles durchgesehen", text: model.scanning ? "Der Scan läuft noch. Gruppen erscheinen hier von selbst." : all.isEmpty ? "Kein Bild kommt mehrfach vor." : "Die aussortierten Bilder warten in der Ablage.") }
             else { ScrollView { LazyVStack(alignment: .leading, spacing: 0) { ForEach(groups) { GroupRow(group: $0) } }.padding(.bottom, 40) } }
-        }
+        }.onDisappear { model.usePickRule() }
     }
 }
 

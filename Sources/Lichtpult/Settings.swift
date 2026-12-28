@@ -35,6 +35,8 @@ struct SettingsView: View {
                     Text("Jedes Modell behält seine eigenen Vektoren. Beim Wechsel werden nur die fehlenden berechnet, Messwerte und Markierungen bleiben.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                 }
 
+                block("Lernen", "Ein kleines persönliches Modell auf diesem Mac. SigLIP 2 bleibt dabei unverändert.") { LearnSettings() }
+
                 block("Unschärfe", "\(Fmt.pictures(model.findings[.blurred]?.count ?? 0)) gelten gerade als verwackelt oder unscharf.") {
                     slider("Strenge", $model.strictness, 0...1, "Nur klare Fälle", "Auch Grenzfälle")
                 }
@@ -56,11 +58,6 @@ struct SettingsView: View {
                 block("Zweckfotos", "\(Fmt.pictures(model.purpose.motif.count)) sind gerade vorgeschlagen. Motive mit einer Frist erscheinen erst, wenn sie als Nachweis kaum noch gebraucht werden.") {
                     slider("Strenge", $model.purposeOptions.strictness, 0...1, "Nur klare Fälle", "Auch Grenzfälle")
                     MotifPicker()
-                    HStack {
-                        Text(model.lessons.isEmpty ? "Noch nichts gelernt. Was du bei Zweckfotos behältst oder ablegst, verbessert die nächsten Vorschläge." : "Gelernt aus \(Fmt.n(model.lessons.count)) \(model.lessons.count == 1 ? "Entscheidung" : "Entscheidungen"). Gespeichert sind nur Vektoren, auch von gelöschten Bildern.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Button("Gelerntes vergessen") { model.forgetLessons() }.buttonStyle(PultButton()).disabled(model.lessons.isEmpty)
-                    }
                 }
 
                 block("Große Videos", "\(Fmt.n(model.findings[.bigVideo]?.count ?? 0)) Videos liegen darüber.") {

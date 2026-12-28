@@ -13,6 +13,10 @@ Bauen und starten: `scripts/bauen.sh && open build/Lichtpult.app`
 - **Zweckfotos:** 34 Motive (`Purpose.swift`), je ein paar Beschreibungen, verglichen mit den Suchvektoren. Ein Motiv muss
   deutlich besser passen als jede Erinnerungsbeschreibung. Favoriten, Gesichter und Bilder innerhalb der Nachweisfrist
   fehlen immer. Entscheidungen stehen als Vektoren in der Tabelle `lessons` und verschieben Grenzfälle.
+- **Persönliches Modell:** `Taste.swift`, eine kleine logistische Regression über den Suchvektoren, trainiert aus den
+  Tabellen `decisions` und `preferences`. SigLIP 2 bleibt unverändert. Es schlägt erst etwas vor, wenn es an
+  zurückgehaltenen Tagen nachweislich trifft. Für Strecken lernt `PickRule` Abweichungen von der festen Bewertung und
+  ersetzt sie nur, wenn sie besser vorhersagt.
 - **Daten:** `~/Library/Application Support/Lichtpult`, SQLite. Bilder werden nicht kopiert.
 
 ## Löschen
@@ -25,5 +29,6 @@ Fotos-Mediathek fragt macOS danach noch einmal; die Bilder bleiben bis zu 30 Tag
     .build/release/lichtpult-werkbank messen /tmp/bilder
     .build/release/lichtpult-werkbank zweckbilder /tmp/bilder
     .build/release/lichtpult-werkbank zweckstatistik <Kopie der Datenbank>
+    .build/release/lichtpult-werkbank lernstatistik <Kopie der Datenbank>
     PRUEFSTAND=1 scripts/bauen.sh
     LICHTPULT_ABLAGE=/tmp/ablage LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult

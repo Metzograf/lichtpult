@@ -17,6 +17,7 @@ struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(.overview, "Übersicht", "square.grid.3x3", nil)
                     row(.search, "Suche", "magnifyingglass", nil)
+                    row(.forYou, "Für dich", "person", model.taste?.isUseful == true ? model.forYou.count : nil)
                     head("Misslungen")
                     ForEach(Finding.allCases.filter(\.isDefect)) { f in row(.finding(f), f == .blurred ? "Verwackelt, unscharf" : f.title, f.icon, model.findings[f]?.count ?? 0) }
                     head("Mehrfach fotografiert")

@@ -17,7 +17,7 @@ public enum Grouping {
     }
 
     /// Strecken: zeitlich dicht beieinander und inhaltlich ähnlich.
-    public static func series(_ items: [Item], _ vectors: VectorIndex, _ o: Options = .init()) -> [PhotoGroup] {
+    public static func series(_ items: [Item], _ vectors: VectorIndex, _ o: Options = .init(), pick: PickRule = .init()) -> [PhotoGroup] {
         let sorted = items.filter { $0.kind == .photo && $0.state == .analyzed && !$0.screenshot && $0.created != nil && vectors.row[$0.id] != nil }
             .sorted { ($0.created!, $0.id) < ($1.created!, $1.id) }
         var uf = UnionFind(sorted.count)
@@ -29,12 +29,12 @@ public enum Grouping {
                 if sameBurst || (vectors.similarity(sorted[i].id, sorted[j].id) ?? 0) >= o.seriesSimilarity { uf.union(i, j) }
             }
         }
-        return uf.groups().map { make($0.map { sorted[$0] }) }.sorted { $0.ids.count > $1.ids.count }
+        return uf.groups().map { make($0.map { sorted[$0] }, pick) }.sorted { $0.ids.count > $1.ids.count }
     }
 
     /// Fast identische Bilder, egal wann aufgenommen. Paare innerhalb einer Strecke stehen schon dort.
     public static func duplicates(_ items: [Item], _ vectors: VectorIndex, series: [PhotoGroup],
-                                  judge: Judge, _ o: Options = .init()) -> [PhotoGroup] {
+                                  judge: Judge, _ o: Options = .init(), pick: PickRule = .init()) -> [PhotoGroup] {
         var seriesOf: [String: Int] = [:]
         for (n, g) in series.enumerated() { for id in g.ids { seriesOf[id] = n } }
         var byRow: [Int: Item] = [:]
@@ -52,14 +52,14 @@ public enum Grouping {
             guard abs(ratio(x) - ratio(y)) < 0.03 else { continue }
             uf.union(position[a]!, position[b]!)
         }
-        return uf.groups().map { g in make(g.map { byRow[rows[$0]]! }.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }) }
+        return uf.groups().map { g in make(g.map { byRow[rows[$0]]! }.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }, pick) }
             .sorted { $0.ids.count > $1.ids.count }
     }
 
     static func ratio(_ i: Item) -> Double { Double(max(i.width, i.height)) / Double(max(1, min(i.width, i.height))) }
 
-    static func make(_ items: [Item]) -> PhotoGroup {
-        PhotoGroup(ids: items.map(\.id), best: items.max { Judge.quality($0) < Judge.quality($1) }!.id)
+    static func make(_ items: [Item], _ pick: PickRule) -> PhotoGroup {
+        PhotoGroup(ids: items.map(\.id), best: items.max { pick.quality($0) < pick.quality($1) }!.id)
     }
 }
 
