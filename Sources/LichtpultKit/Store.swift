@@ -13,7 +13,7 @@ public final class Store: @unchecked Sendable {
     public init(url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw error() }
-        try exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        try exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;")
         try exec("""
         CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, data BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS vectors(id TEXT, kind TEXT, data BLOB NOT NULL, PRIMARY KEY(id, kind));
@@ -26,6 +26,8 @@ public final class Store: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS preferences_win ON preferences(win);
         CREATE INDEX IF NOT EXISTS preferences_lose ON preferences(lose);
         """)
+        // Bis Version 1.2 behielten Lektionen die Kennung gelöschter Bilder.
+        try exec("UPDATE lessons SET id='entfernt-'||hex(randomblob(16)) WHERE id NOT LIKE 'entfernt-%' AND id NOT IN (SELECT id FROM items)")
     }
     deinit { sqlite3_close_v2(db) }
 

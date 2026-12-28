@@ -129,6 +129,12 @@ enum Snapshots {
             m.toggle(id)
             await m.deleteConfirmed([id])
             print("LÖSCHTEST", m.notice ?? "-", "Datei weg:", !FileManager.default.fileExists(atPath: id), "Bestand:", n, "->", m.items.count, "Ablage:", m.out.count, "Bilanz:", m.deleted.count, m.deleted.bytes); await shot("bilanz")
+            // Verschwindet ein markiertes Bild von selbst, darf Rückgängig es nicht wieder eintragen.
+            if let x = m.items.first(where: { $0.kind == .photo && m.marks[$0.id] == nil })?.id {
+                m.toggle(x); let had = m.decisions[x] != nil; try? FileManager.default.removeItem(atPath: x)
+                m.scan(); try? await Task.sleep(for: .seconds(0.5)); while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
+                m.undo(); print("VERSCHWUNDEN:", had, m.byID[x] == nil, "nach Rückgängig ohne Marke:", m.marks[x] == nil, "Kennung:", x)
+            }
         }
         NSApp.terminate(nil)
     }

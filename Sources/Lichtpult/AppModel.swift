@@ -242,7 +242,10 @@ final class AppModel {
     }
     private func dropped(_ ids: [String], _ run: Int? = nil) {
         guard run == nil || run == generation else { return }
-        for id in ids { byID[id] = nil; marks[id] = nil }
+        for id in ids { byID[id] = nil; marks[id] = nil; stash[id] = nil }
+        // Rückgängig darf ein verschwundenes Bild nicht wieder eintragen.
+        let gone = Set(ids)
+        undoStack = undoStack.map { $0.filter { !gone.contains($0.key) } }; undoDecisions = undoDecisions.map { $0.filter { !gone.contains($0.key) } }
         items = Array(byID.values); tally(); derive(after: 0)
     }
     private func reindex() {

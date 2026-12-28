@@ -166,9 +166,9 @@ final class KitTests: XCTestCase {
     }
     func testLessonsSurviveDeletionAndMatrixMatchesDotProduct() throws {
         let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
-        do { let s = try Store(url: u); try s.save([(item("a"), [.siglip: vec(1, 0)])]); try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0)), Lesson(id: "b", keep: true, vector: vec(0, 1))], kind: .siglip); try s.forget(["a"]) }
+        do { let s = try Store(url: u); try s.save([(item("a"), [.siglip: vec(1, 0)]), (item("b"), [:])]); try s.learn([Lesson(id: "alt", keep: false, vector: vec(1, 1))], kind: .so400m); try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0)), Lesson(id: "b", keep: true, vector: vec(0, 1))], kind: .siglip); try s.forget(["a"]) }
         let s = try Store(url: u)
-        XCTAssertEqual(Set(try s.lessons(.siglip).map { $0.id.hasPrefix("entfernt-") ? "entfernt" : $0.id }), ["b", "entfernt"]); XCTAssertTrue(try s.lessons(.so400m).isEmpty)
+        XCTAssertEqual(Set(try s.lessons(.siglip).map { $0.id.hasPrefix("entfernt-") ? "entfernt" : $0.id }), ["b", "entfernt"]); XCTAssertTrue(try s.lessons(.so400m)[0].id.hasPrefix("entfernt-"))   // Altbestand ohne Bild
         try s.learn([], forget: ["b"], kind: .siglip); XCTAssertEqual(try s.lessons(.siglip).map(\.keep), [false]); try s.forgetLessons(); XCTAssertTrue(try s.lessons(.siglip).isEmpty)
         var v = VectorIndex(); for n in 0..<3000 { v.set("\(n)", vec(Float(n % 7) + 1, Float(n % 5))) }
         let q = [vec(1, 2), vec(3, 1)], p = v.products(rows: Array(0..<3000), transposed: VectorMath.transposed(q, dim: 768), count: 2)
