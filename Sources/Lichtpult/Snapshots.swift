@@ -48,7 +48,7 @@ enum Snapshots {
             print("GRENZE", Int(((1 - m.judge.blurLimit) * 100).rounded()))
             for i in m.items.sorted(by: { $0.name < $1.name }) {
                 let x = i.metrics, f = m.findings.filter { $0.value.contains(i.id) }.keys.map(\.title).sorted()
-                print("BILD", n(i.id), "|", x.map { "\(Int(((1 - min(1, Judge.blurScore($0))) * 100).rounded()))" } ?? "-", "|", f.joined(separator: ", "), "|", m.series.firstIndex { $0.ids.contains(i.id) }.map { "S\($0 + 1)" } ?? "", "|", m.duplicates.firstIndex { $0.ids.contains(i.id) }.map { "D\($0 + 1)" } ?? "", "|", m.purpose.motif[i.id].flatMap { Motif.named($0)?.title } ?? (m.purpose.held.contains(i.id) ? "held" : ""), "|", Fmt.when(i.created, i.created))
+                print("BILD", n(i.id), "|", x.map { _ in "\(Int(((1 - min(1, m.judge.score(i))) * 100).rounded()))" } ?? "-", "|", f.joined(separator: ", "), "|", m.series.firstIndex { $0.ids.contains(i.id) }.map { "S\($0 + 1)" } ?? "", "|", m.duplicates.firstIndex { $0.ids.contains(i.id) }.map { "D\($0 + 1)" } ?? "", "|", m.purpose.motif[i.id].flatMap { Motif.named($0)?.title } ?? (m.purpose.held.contains(i.id) ? "held" : ""), "|", Fmt.when(i.created, i.created))
             }
             for (k, g) in m.series.enumerated() { print("SZENE", k + 1, g.ids.map(n), "best", n(g.best)) }
             m.section = .overview; await shot("1-overview")

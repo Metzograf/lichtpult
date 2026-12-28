@@ -64,6 +64,8 @@ public struct Judge: Sendable {
     public var bigVideoBytes: Int64 = 100_000_000
     public init(strictness: Double = 0.5, bigVideoBytes: Int64 = 100_000_000) { self.strictness = strictness; self.bigVideoBytes = bigVideoBytes }
 
+    /// Aufschlag je Bild aus dem Bildmodell, siehe `BlurHint`
+    public var hints: [String: Float] = [:]
     public var blurLimit: Float { Float(0.72 - 0.20 * strictness) }
 
     public func finding(for item: Item) -> Finding? {
@@ -74,11 +76,14 @@ public struct Judge: Sendable {
         if m.p01 > 0.90 { return .white }
         if m.std < 0.03 { return .blank }
         // Aus einer Minivorschau lässt sich Schärfe nicht seriös beurteilen.
-        if m.analyzedPixels >= 300, Self.blurScore(m) > blurLimit { return .blurred }
+        if m.analyzedPixels >= 300, score(item) > blurLimit { return .blurred }
         if m.utility { return .document }
         if m.smudge > 0.9, m.blur > 0.3, m.aesthetic < 0.3 { return .smudged }
         return nil
     }
+
+    /// Wie unscharf das Bild insgesamt gilt: Messung, Indizien und Bildmodell.
+    public func score(_ i: Item) -> Float { i.metrics.map { Self.blurScore($0) + (hints[i.id] ?? 0) } ?? 0 }
 
     /// Messung plus zwei Indizien: Apples Ästhetikmodell straft Verwackeltes stark ab, und Bewegung
     /// verwischt nur in eine Richtung. Allein reicht keines davon.

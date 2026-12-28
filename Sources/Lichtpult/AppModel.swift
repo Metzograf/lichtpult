@@ -71,7 +71,9 @@ final class AppModel {
         didSet { UserDefaults.standard.set(strictness, forKey: "strenge"); derive(after: 0.15) }
     }
     var tuning = Tuning.saved { didSet { if tuning != oldValue { tuning.save(); derive(after: 0.25) } } }
-    var judge: Judge { Judge(strictness: strictness, bigVideoBytes: tuning.bigVideo) }
+    var judge: Judge { var j = Judge(strictness: strictness, bigVideoBytes: tuning.bigVideo); j.hints = blurExtra; return j }
+    private var blurExtra: [String: Float] = [:]
+    @ObservationIgnored private var blurHint: BlurHint?
     var network = UserDefaults.standard.bool(forKey: "icloud") { didSet { UserDefaults.standard.set(network, forKey: "icloud") } }
 
     var siglip: SigLIP?
@@ -276,9 +278,13 @@ final class AppModel {
         deriveTask = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             if Task.isCancelled { return }
-            let items = items, vectors = vision, judge = judge, options = tuning.options, pick = pick, full = !scanning
-            let r = await Task.detached(priority: .userInitiated) { Derived(items, vectors, judge, options, pick, duplicates: full) }.value
+            let items = items, vectors = vision, base = judge, hint = blurHint, index = clip, options = tuning.options, pick = pick, full = !scanning
+            let (r, extra) = await Task.detached(priority: .userInitiated) {
+                var judge = base; judge.hints = hint?.extra(index) ?? [:]
+                return (Derived(items, vectors, judge, options, pick, duplicates: full), judge.hints)
+            }.value
             if Task.isCancelled { return }
+            if blurExtra != extra { blurExtra = extra }
             findings = r.findings; series = r.series; months = r.months
             if full { duplicates = r.duplicates }
             seriesOf = [:]; for (n, g) in series.enumerated() { for id in g.ids { seriesOf[id] = n } }
@@ -603,8 +609,8 @@ final class AppModel {
         guard let s = siglip, purposeTexts == nil else { return }
         let m = activeModel
         do {
-            let t = try await Task.detached(priority: .utility) { try PurposeTexts(dim: m.dimensions) { try s.embed(text: $0) } }.value
-            if activeModel == m { purposeTexts = t; refreshPurpose() }
+            let (t, b) = try await Task.detached(priority: .utility) { (try PurposeTexts(dim: m.dimensions) { try s.embed(text: $0) }, try BlurHint(model: m) { try s.embed(text: $0) }) }.value
+            if activeModel == m { purposeTexts = t; blurHint = b; refreshPurpose(); derive(after: 0) }
         } catch { modelError = error.localizedDescription }
     }
 
@@ -705,7 +711,7 @@ final class AppModel {
         if activeModel != m {
             do { clip = try store?.vectors(m.kind, dim: m.dimensions) ?? VectorIndex(dim: m.dimensions) } catch { modelError = error.localizedDescription; scan(); return }
             activeModel = m; siglip = nil; searchable = clip.count
-            purposeTask?.cancel(); purposeTexts = nil; purpose = .init(); purposeReady = false
+            purposeTask?.cancel(); purposeTexts = nil; blurHint = nil; purpose = .init(); purposeReady = false
             do { lessons = try store?.lessons(m.kind) ?? []; decisions = Dictionary(try store?.decisions(m.kind).map { ($0.item.id, $0) } ?? [], uniquingKeysWith: { a, _ in a }) } catch { modelError = error.localizedDescription }
             UserDefaults.standard.set(m.id, forKey: "modell")
         }
@@ -797,7 +803,7 @@ struct Derived: Sendable {
             findings[k] = v.sorted {
                 switch k {
                 case .bigVideo: $0.bytes > $1.bytes
-                case .blurred: Judge.blurScore($0.metrics!) > Judge.blurScore($1.metrics!)
+                case .blurred: judge.score($0) > judge.score($1)
                 default: ($0.created ?? .distantPast) > ($1.created ?? .distantPast)
                 }
             }.map(\.id)

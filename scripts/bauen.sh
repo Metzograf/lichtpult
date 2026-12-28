@@ -28,8 +28,8 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleIconFile</key><string>Lichtpult</string>
 <key>CFBundleIconName</key><string>Lichtpult</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.12</string>
-<key>CFBundleVersion</key><string>13</string>
+<key>CFBundleShortVersionString</key><string>1.13</string>
+<key>CFBundleVersion</key><string>14</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>uk</string><string>ru</string><string>zh-Hans</string><string>hi</string><string>ja</string></array>
 <key>LSMinimumSystemVersion</key><string>26.0</string>

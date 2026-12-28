@@ -37,6 +37,18 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(Judge().finding(for: item("a") { $0.blur = 0.95 }), .blurred)
         XCTAssertNil(Judge().finding(for: item("a") { $0.blur = 0.95; $0.analyzedPixels = 200 }))
     }
+
+    /// Körnung täuscht der Messung Schärfe vor: Dann entscheidet das Bildmodell mit, aber nur bei deutlichem Ausschlag.
+    func testModelFindsGrainyBlur() throws {
+        func e(_ t: String) -> [Float] { var v = [Float](repeating: 0, count: 768); v[BlurHint.blurred.firstIndex(of: t) ?? 3] = 1; return v }
+        let h = try XCTUnwrap(BlurHint(model: .base, embed: e)); XCTAssertNil(BlurHint(model: .large, embed: e))
+        var x = VectorIndex()
+        for (id, m) in [("scharf", Float(-0.01)), ("knapp", 0.02), ("wackel", 0.06)] { var v = [Float](repeating: 0, count: 768); v[1] = 0.07 + m; v[3] = 0.07; x.set(id, v) }
+        var j = Judge(); j.hints = h.extra(x)
+        XCTAssertEqual(Set(j.hints.keys), ["wackel"])
+        XCTAssertEqual(j.finding(for: item("wackel") { $0.blur = 0.22 }), .blurred)
+        XCTAssertNil(j.finding(for: item("scharf") { $0.blur = 0.22 })); XCTAssertNil(Judge().finding(for: item("wackel") { $0.blur = 0.22 }))
+    }
     func testSeriesNeedsTimeAndSimilarity() {
         var v = VectorIndex()
         let items = [item("a", 0), item("b", 5) { $0.blur = 0.9 }, item("c", 10), item("fremd", 12), item("spaeter", 5000)]

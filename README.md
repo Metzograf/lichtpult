@@ -133,7 +133,7 @@ The app then makes sure that the other photos are still there.
 
 ## How the app works
 
-- **Exposure and sharpness:** The app measures the pixels (`Quality.swift`). It also uses the Vision framework from Apple.
+- **Exposure and sharpness:** The app measures the pixels (`Quality.swift`). Image noise can make a blurred photo look sharp to this measurement. Thus, SigLIP 2 Base gives a second signal (`BlurHint.swift`). It also uses the Vision framework from Apple.
 - **Scenes and duplicates:** The app compares image vectors from the Vision framework (`Grouping.swift`). A vector is a list of numbers that describes a photo.
 - **Search:** SigLIP 2 makes vectors from photos and from text. It runs with Core ML (`SigLIP.swift`).
 - **Photos with a short-term purpose:** The app compares each photo with 34 subjects (`Purpose.swift`).

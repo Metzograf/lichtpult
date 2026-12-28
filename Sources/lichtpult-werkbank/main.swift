@@ -7,7 +7,7 @@ import LichtpultKit
 import UniformTypeIdentifiers
 
 let args = CommandLine.arguments
-guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche", "bestand", "zweckstatistik", "zweckbilder", "lernstatistik"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>, bestand <Kopie der Datenbank>"); exit(2) }
+guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche", "bestand", "zweckstatistik", "zweckbilder", "lernstatistik", "unschaerfe", "unschaerfesummen"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>, bestand <Kopie der Datenbank>"); exit(2) }
 let folder = URL(fileURLWithPath: args[2])
 let ctx = CIContext()
 
@@ -62,6 +62,10 @@ if args[1] == "last" {
     drawPurposeImages()
 } else if args[1] == "lernstatistik" {
     try tasteStatistics(folder)
+} else if args[1] == "unschaerfe" {
+    try await blurTable(folder, modelFolder)
+} else if args[1] == "unschaerfesummen" {
+    try blurTotals(folder, modelFolder)
 } else if args[1] == "erzeugen" {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data().write(to: folder.appending(path: ".lichtpult-testordner"))

@@ -90,7 +90,7 @@ struct LoupeView: View {
                 }
                 if let m = item.metrics, item.kind == .photo {
                     VStack(spacing: 13) {
-                        meter(L("Sharpness"), Double(1 - min(1, Judge.blurScore(m))), 1 - Double(model.judge.blurLimit))
+                        meter(L("Sharpness"), Double(1 - min(1, model.judge.score(item))), 1 - Double(model.judge.blurLimit))
                         meter(L("Brightness"), Double(m.mean), nil)
                         meter(L("Appeal"), Double(m.aesthetic + 1) / 2, nil)
                         if let v = model.tasteValues[item.id] { meter(v > 0.6 ? L("For you: more likely remove") : v < 0.4 ? L("For you: more likely keep") : L("For you: undecided"), Double(v), nil) }
