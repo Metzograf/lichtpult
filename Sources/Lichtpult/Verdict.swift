@@ -4,7 +4,7 @@ import SwiftUI
 /// Was mit einem Bild passieren soll. Überall gleich gezeichnet: Weg tritt zurück, Behalten bekommt einen grünen Rahmen.
 enum Verdict: Equatable {
     case open, keep, suggested, out
-    var spoken: String { switch self { case .open: "noch offen"; case .keep: "bleibt"; case .suggested: "bleibt, Vorschlag"; case .out: "kommt weg" } }
+    var spoken: String { switch self { case .open: L("undecided"); case .keep: L("stays"); case .suggested: L("stays, suggestion"); case .out: L("will be removed") } }
     var color: Color { self == .out ? Ink.grease : Ink.keep }
 }
 
@@ -43,13 +43,13 @@ struct Frame: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name(item))
         .accessibilityValue(v.spoken)
-        .accessibilityAction(named: "Groß ansehen") { model.show(id, in: list) }
-        .accessibilityAction(named: "Behalten") { decideKeep() }
-        .accessibilityAction(named: v == .out ? "Zurücklegen" : "Weg") { model.toggle(id) }
+        .accessibilityAction(named: L("View large")) { model.show(id, in: list) }
+        .accessibilityAction(named: L("Keep")) { decideKeep() }
+        .accessibilityAction(named: v == .out ? L("Put back") : L("Remove")) { model.toggle(id) }
     }
 
     private func decideKeep() { if let onKeep { onKeep() } else { model.keep(id) } }
-    private func name(_ i: Item?) -> String { (i?.kind == .video ? "Video vom " : "Bild vom ") + Fmt.day(i?.created) }
+    private func name(_ i: Item?) -> String { i?.kind == .video ? L("Video from \(Fmt.day(i?.created))") : L("Photo from \(Fmt.day(i?.created))") }
 
     private func picture(_ look: Verdict, _ near: Bool, _ favorite: Bool) -> some View {
         ZStack {
@@ -59,7 +59,7 @@ struct Frame: View {
                 .overlay(alignment: .bottomLeading) {
                     if let c = caption { Text(c).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3).background(.black.opacity(0.62), in: .rect(cornerRadius: 5)).padding(7) }
                 }
-                .overlay(alignment: .topLeading) { if favorite { Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(.white).shadow(radius: 2).padding(8).help("Favorit") } }
+                .overlay(alignment: .topLeading) { if favorite { Image(systemName: "heart.fill").font(.system(size: 11)).foregroundStyle(.white).shadow(radius: 2).padding(8).help(L("Favorite")) } }
                 .clipShape(.rect(cornerRadius: look == .open ? 6 : 5))
                 .padding(look == .open ? 0 : look == .out ? 9 : 5)
             RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.keep, style: .init(lineWidth: 2.5, dash: look == .suggested ? [5, 4] : []))
@@ -74,11 +74,11 @@ private struct VerdictPill: View {
     var body: some View {
         HStack(spacing: 2) {
             if open || verdict == .keep || verdict == .suggested {
-                dot("checkmark", on: verdict == .keep, hint: verdict == .suggested, Ink.keep, verdict == .keep ? "Bleibt. Klick hebt das auf (K)" : verdict == .suggested ? "Vorschlag. Klick legt fest, dass es bleibt (K)" : "Behalten (K)", keep)
+                dot("checkmark", on: verdict == .keep, hint: verdict == .suggested, Ink.keep, verdict == .keep ? L("Stays. Click to undo (K)") : verdict == .suggested ? L("Suggestion. Click to confirm that it stays (K)") : L("Keep (K)"), keep)
             }
             if open || verdict == .out {
-                if inTray { dot("arrow.uturn.backward", on: false, Ink.accent, "Zurücklegen (X)", out) }
-                else { dot("xmark", on: verdict == .out, Ink.grease, verdict == .out ? "Kommt weg. Klick holt es zurück (X)" : "Weg, in die Ablage (X)", out) }
+                if inTray { dot("arrow.uturn.backward", on: false, Ink.accent, L("Put back (X)"), out) }
+                else { dot("xmark", on: verdict == .out, Ink.grease, verdict == .out ? L("Will be removed. Click to bring it back (X)") : L("Remove, into the tray (X)"), out) }
             }
         }
         .padding(open ? 3 : 0)
@@ -107,8 +107,8 @@ struct VerdictPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 4) {
-                half("Behalten", "checkmark", "K", verdict == .keep, Ink.keep, keep)
-                half("Weg", "xmark", "X", verdict == .out, Ink.grease, out)
+                half(L("Keep"), "checkmark", "K", verdict == .keep, Ink.keep, keep)
+                half(L("Remove"), "xmark", "X", verdict == .out, Ink.grease, out)
             }
             .padding(4).background(Ink.sunken, in: .rect(cornerRadius: 11))
         }.animation(calm ? nil : .snappy(duration: 0.2), value: verdict)
@@ -117,12 +117,12 @@ struct VerdictPicker: View {
         Button(action: act) {
             HStack(spacing: 7) {
                 Image(systemName: icon).font(.system(size: 11.5, weight: .bold)).foregroundStyle(on ? Ink.pane : c)
-                Text(t).font(.system(size: 13, weight: .semibold))
+                Text(t).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 Text(key).font(.system(size: 11, weight: .medium)).opacity(0.55)
             }
             .foregroundStyle(on ? Ink.pane : Ink.text).frame(maxWidth: .infinity).frame(height: 36)
             .background(on ? c : Ink.pane, in: .rect(cornerRadius: 8)).contentShape(.rect)
-        }.buttonStyle(.plain).help(on ? "Klick hebt die Entscheidung auf" : t == "Weg" ? "In die Ablage legen" : "Behalten und vor Sammelaktionen schützen").accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(.plain).help(on ? L("Click to undo this decision") : key == "X" ? L("Put in the tray") : L("Keep, and protect from bulk actions")).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

@@ -11,22 +11,22 @@ struct Sidebar: View {
                 Button { model.section = .settings } label: {
                     Image(systemName: "gearshape").font(.system(size: 13.5)).foregroundStyle(model.section == .settings ? Ink.accent : Ink.muted)
                         .frame(width: 28, height: 28).background(model.section == .settings ? Ink.accent.opacity(0.11) : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect)
-                }.buttonStyle(.plain).help("Einstellungen (⌘,)").accessibilityLabel("Einstellungen")
+                }.buttonStyle(.plain).help(L("Settings (⌘,)")).accessibilityLabel(L("Settings"))
             }.padding(.leading, 20).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    row(.overview, "Übersicht", "square.grid.3x3", nil)
-                    row(.search, "Suche", "magnifyingglass", nil)
-                    row(.forYou, "Für dich", "person", model.taste?.isUseful == true ? model.forYou.count : nil)
-                    head("Misslungen")
-                    ForEach(Finding.allCases.filter(\.isDefect)) { f in row(.finding(f), f == .blurred ? "Verwackelt, unscharf" : f.title, f.icon, model.findings[f]?.count ?? 0) }
-                    head("Mehrfach fotografiert")
-                    row(.series, "Strecken", "square.stack.3d.down.right", model.series.count)
-                    row(.duplicates, "Duplikate", "square.on.square", model.duplicates.count)
-                    head("Nur zum Merken")
-                    row(.purpose, "Zweckfotos", "pin", model.purpose.motif.count)
+                    row(.overview, L("Overview"), "square.grid.3x3", nil)
+                    row(.search, L("Search"), "magnifyingglass", nil)
+                    row(.forYou, L("For you"), "person", model.taste?.isUseful == true ? model.forYou.count : nil)
+                    head(L("Failed"))
+                    ForEach(Finding.allCases.filter(\.isDefect)) { f in row(.finding(f), f == .blurred ? L("Blurred") : f.title, f.icon, model.findings[f]?.count ?? 0) }
+                    head(L("Taken more than once"))
+                    row(.series, L("Scenes"), "square.stack.3d.down.right", model.series.count)
+                    row(.duplicates, L("Duplicates"), "square.on.square", model.duplicates.count)
+                    head(L("Just to remember"))
+                    row(.purpose, L("Reminder photos"), "pin", model.purpose.motif.count)
                     ForEach([Finding.document, .screenshot]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
-                    head("Braucht viel Platz")
+                    head(L("Takes up space"))
                     ForEach([Finding.bigVideo]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
                 }.padding(.horizontal, 10)
             }.scrollIndicators(.never)
@@ -48,7 +48,7 @@ private struct SideRow: View {
         Button { model.section = section } label: {
             HStack(spacing: 9) {
                 Image(systemName: icon).font(.system(size: 12.5)).frame(width: 18).foregroundStyle(on ? Ink.accent : Ink.muted)
-                Text(title).font(on ? .rowStrong : .row).lineLimit(1)
+                Text(title).font(on ? .rowStrong : .row).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 if let count { Text(Fmt.n(count)).font(.note).monospacedDigit().foregroundStyle(Ink.muted).opacity(count == 0 ? 0.55 : 1).contentTransition(.numericText()) }
             }
@@ -65,24 +65,24 @@ struct ScanStatus: View {
         VStack(alignment: .leading, spacing: 7) {
             if model.scanning {
                 HStack {
-                    Text(p.total == 0 ? "Bilder werden gezählt" : "\(Fmt.n(p.done)) von \(Fmt.n(p.total))").monospacedDigit()
+                    Text(p.total == 0 ? L("Counting photos") : L("\(Fmt.n(p.done)) of \(Fmt.n(p.total))")).monospacedDigit()
                     Spacer()
-                    Button("Anhalten") { model.pause() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
+                    Button(L("Pause")) { model.pause() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
                 }
                 GeometryReader { g in
                     ZStack(alignment: .leading) { Capsule().fill(Ink.sunken); Capsule().fill(Ink.accent).frame(width: g.size.width * (p.total > 0 ? Double(p.done) / Double(p.total) : 0)) }
                 }.frame(height: 4).animation(.linear(duration: 0.4), value: p.done)
-                if let r = p.remaining { Text("Noch \(Fmt.span(r))").foregroundStyle(Ink.muted) }
+                if let r = p.remaining { Text(Fmt.left(r)).foregroundStyle(Ink.muted) }
             } else {
                 HStack {
-                    Text(model.scanError == nil ? "\(Fmt.n(model.items.count)) Objekte" : "Scan abgebrochen").monospacedDigit()
+                    Text(model.scanError == nil ? Fmt.objects(model.items.count) : L("Scan stopped")).monospacedDigit()
                     Spacer()
-                    Button(p.done < p.total ? "Fortsetzen" : "Neue suchen") { model.scan(tell: true) }.buttonStyle(.plain).foregroundStyle(Ink.accent).help("Sucht neue Bilder in deiner Mediathek. Gelöscht wird dabei nichts.")
+                    Button(p.done < p.total ? L("Resume") : L("Find new")) { model.scan(tell: true) }.buttonStyle(.plain).foregroundStyle(Ink.accent).help(L("Looks for new photos in your library. Nothing is deleted."))
                 }
                 if let e = model.scanError { Text(e).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
                 let missing = model.source?.isPhotosLibrary == true ? model.items.count { $0.needsBetterPreview } : 0
                 if missing > 0 {
-                    Button("\(Fmt.n(missing)) aus iCloud nachladen") { model.network = true; model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
+                    Button(L("Load \(Fmt.n(missing)) from iCloud")) { model.network = true; model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
                 }
             }
         }
@@ -99,9 +99,9 @@ private struct TrayRow: View {
             HStack(spacing: 10) {
                 Image(systemName: n == 0 ? "tray" : "tray.full").font(.system(size: 15)).foregroundStyle(n == 0 ? Ink.muted : Ink.grease)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Ablage").font(.rowStrong)
-                    Text(n == 0 ? "Leer" : "\(Fmt.pictures(n)), \(Fmt.bytes(model.outBytes))").font(.note).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText())
-                    if model.deleted.count > 0 { Text("Bisher \(Fmt.bytes(model.deleted.bytes)) gelöscht").font(.system(size: 11)).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText()).padding(.top, 2) }
+                    Text(L("Tray")).font(.rowStrong)
+                    Text(n == 0 ? L("Empty") : Fmt.list(Fmt.pictures(n), Fmt.bytes(model.outBytes))).font(.note).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText())
+                    if model.deleted.count > 0 { Text(L("\(Fmt.bytes(model.deleted.bytes)) deleted so far")).font(.system(size: 11)).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText()).padding(.top, 2) }
                 }
                 Spacer()
             }.padding(.horizontal, 20).frame(height: model.deleted.count > 0 ? 74 : 58).background(on ? Ink.accent.opacity(0.11) : .clear).contentShape(.rect)

@@ -31,7 +31,7 @@ public final class Store: @unchecked Sendable {
     }
     deinit { sqlite3_close_v2(db) }
 
-    private func error() -> Failure { Failure(errorDescription: "Datenbank: " + String(cString: sqlite3_errmsg(db))) }
+    private func error() -> Failure { Failure(errorDescription: L("Database: \(String(cString: sqlite3_errmsg(db)))")) }
     private func exec(_ sql: String) throws { guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw error() } }
 
     private func run(_ sql: String, _ bind: (OpaquePointer) -> Void = { _ in }, row: (OpaquePointer) -> Void = { _ in }) throws {

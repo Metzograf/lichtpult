@@ -41,6 +41,26 @@ enum Snapshots {
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: "\(n).png"))
         }
+        if env["LICHTPULT_SPRACHEN"] != nil {   // nur die Ansichten, für jede Sprache einmal
+            NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons()
+            for n in [0, 1, 2, 5, 11, 21, 23815] { print("MEHRZAHL", n, "|", Fmt.pictures(n), "|", Fmt.scenes(n), "|", L("\(n) photos could go"), "|", L("macOS did not delete \(n) photos. They stay here.")) }
+            print("ZEIT", Fmt.left(30), "|", Fmt.left(600), "|", Fmt.left(9000), "|", Fmt.day(m.items.first?.created), "|", Fmt.bytes(1_234_567_890), "|", Fmt.percent(42), "|", Fmt.list("A", "B"))
+            m.section = .overview; await shot("01-uebersicht")
+            m.section = .forYou; await shot("02-fuer-dich-start")
+            let ids = m.items.filter { $0.kind == .photo && ($0.metrics?.p99 ?? 0) > 0.2 }.map(\.id).sorted()
+            for id in ids where id.contains("Ball") || id.contains("ball") || ["Guitar", "Drum", "Golf", "Hockey", "Tennis", "Soccer", "Bowling", "Target", "Piano", "Violin", "zweck"].contains(where: id.contains) { m.answer(id, keep: false) }
+            for id in ids where m.marks[id] == nil && (id.contains("Flower") || id.contains("Bird") || id.contains("Parrot") || id.contains("Owl") || id.hashValue % 2 == 0) { m.answer(id, keep: true) }
+            try? await Task.sleep(for: .seconds(3)); m.fillForYou(); m.forYouLimit = 0.6; await shot("03-fuer-dich")
+            m.section = .settings; await shot("04-einstellungen"); w.setContentSize(.init(width: 1320, height: 2300)); await shot("05-einstellungen-ganz"); w.setContentSize(.init(width: 1320, height: 860))
+            tall = true; m.explaining = true; await shot("06-erklaerung") { w.attachedSheet }; m.explaining = false; tall = false; try? await Task.sleep(for: .seconds(1))
+            m.clearTray(); m.section = .finding(.blurred); for id in (m.findings[.blurred] ?? []).prefix(4) where !m.isOut(id) { m.toggle(id) }; await shot("07-unscharf")
+            m.section = .series; if let g = m.series.first { m.putOut(m.surplus(g)) }; await shot("08-szenen")
+            m.section = .duplicates; await shot("09-duplikate"); m.section = .purpose; await shot("10-erinnerung")
+            if let o = m.purpose.occasions.first { m.showAlike([o.ids[0]], title: Motif.all.first { $0.id == o.motif }?.title ?? ""); await shot("11-aehnlich") }
+            m.section = .tray; await shot("12-ablage"); await m.askDelete(); await shot("13-dialog") { w.attachedSheet }; m.confirming = false; try? await Task.sleep(for: .seconds(1))
+            m.section = .overview; if let id = m.findings[.blurred]?.last { m.show(id, in: m.findings[.blurred]!) }; await shot("14-gross"); m.loupeID = nil
+            m.section = .search; await shot("15-suche"); print("FERTIG", Bundle.main.preferredLocalizations); NSApp.terminate(nil); return
+        }
         for (look, name) in [("hell", NSAppearance.Name.aqua), ("dunkel", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: name)
             m.section = .overview; await shot("\(look)-1-uebersicht")

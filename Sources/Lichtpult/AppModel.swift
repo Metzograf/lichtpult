@@ -10,9 +10,9 @@ enum Section: Hashable {
 extension Finding {
     var title: String {
         switch self {
-        case .blurred: "Verwackelt oder unscharf"; case .black: "Schwarz"; case .white: "Überbelichtet"
-        case .blank: "Leer oder verdeckt"; case .smudged: "Schlieren auf der Linse"; case .screenshot: "Bildschirmfotos"
-        case .document: "Belege und Notizen"; case .bigVideo: "Große Videos"
+        case .blurred: L("Blurred"); case .black: L("Black"); case .white: L("Too bright")
+        case .blank: L("Empty or covered"); case .smudged: L("Smudged lens"); case .screenshot: L("Screenshots")
+        case .document: L("Receipts and notes"); case .bigVideo: L("Large videos")
         }
     }
     var icon: String {
@@ -23,14 +23,14 @@ extension Finding {
     }
     var hint: String {
         switch self {
-        case .blurred: "Auch die schärfste Stelle im Bild ist weich."
-        case .black: "Selbst die hellsten Bildpunkte sind fast schwarz."
-        case .white: "Selbst die dunkelsten Bildpunkte sind fast weiß."
-        case .blank: "Eine einzige Farbfläche, oft ein Finger vor der Linse."
-        case .smudged: "Ein Schleier liegt über dem Bild, meist von einer verschmierten Linse."
-        case .screenshot: "Als Bildschirmfoto gespeichert."
-        case .document: "Fotografierte Belege, Zettel und Produkte."
-        case .bigVideo: "Die größten zuerst. Die Mindestgröße steht in den Einstellungen."
+        case .blurred: L("Even the sharpest spot in the photo is soft.")
+        case .black: L("Even the brightest pixels are almost black.")
+        case .white: L("Even the darkest pixels are almost white.")
+        case .blank: L("A single area of color, often a finger over the lens.")
+        case .smudged: L("There is a haze over the photo, usually from a smudged lens.")
+        case .screenshot: L("Saved as a screenshot.")
+        case .document: L("Photos of receipts, notes and products.")
+        case .bigVideo: L("The largest come first. You can change the minimum size in Settings.")
         }
     }
 }
@@ -59,7 +59,9 @@ final class AppModel {
     /// Zuletzt angesehene Bilder für den laufenden Streifen, neueste zuerst
     private(set) var recent: [String] = []
     var scanError: String?
-    var notice: String?
+    var notice: String? { didSet { noticeUndoes = false } }
+    /// Nur nach dem Ablegen bietet der Hinweis „Rückgängig“ an.
+    private(set) var noticeUndoes = false
     var loupe: [String] = []      // Reihenfolge zum Blättern
     var loupeID: String?
     var confirming = false
@@ -173,7 +175,7 @@ final class AppModel {
 
     func chooseFolder() {
         let p = NSOpenPanel()
-        p.canChooseDirectories = true; p.canChooseFiles = false; p.prompt = "Ordner öffnen"
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.prompt = L("Open Folder")
         guard p.runModal() == .OK, let u = p.url else { return }
         UserDefaults.standard.set(u.path, forKey: "quelle")
         open(folder: u)
@@ -226,7 +228,7 @@ final class AppModel {
             } catch is CancellationError {} catch { if run == generation { scanError = error.localizedDescription } }
             guard run == generation else { return }
             scanning = false; derive(after: 0)
-            if tell, finished { let n = byID.keys.count { known[$0] == nil }; notice = n == 0 ? "Keine neuen Bilder" : n == 1 ? "1 neues Bild" : "\(Fmt.n(n)) neue Bilder" }
+            if tell, finished { let n = byID.keys.count { known[$0] == nil }; notice = n == 0 ? L("No new photos") : L("\(n) new photos") }
         }
     }
     func pause() { scanTask?.cancel() }
@@ -300,7 +302,7 @@ final class AppModel {
         let safe = ids.filter { byID[$0]?.favorite != true && marks[$0] != .keep && marks[$0] != .out }
         set(Dictionary(uniqueKeysWithValues: safe.map { ($0, Mark.out) }))
         let skipped = ids.count - safe.count - ids.filter { marks[$0] == .out && !safe.contains($0) }.count
-        notice = "\(Fmt.pictures(safe.count)) in die Ablage gelegt" + (skipped > 0 ? ", \(Fmt.n(skipped)) Favoriten oder behaltene übersprungen" : "")
+        notice = Fmt.list(L("\(safe.count) photos put in the tray"), skipped > 0 ? L("\(skipped) favorites or kept photos skipped") : ""); noticeUndoes = true
     }
     func keep(_ id: String) { set([id: marks[id] == .keep ? nil : .keep]) }
 
@@ -318,7 +320,7 @@ final class AppModel {
         tally()
     }
     var canUndo: Bool { !undoStack.isEmpty }
-    func undo() { if let u = undoStack.popLast() { set(u, undoable: false, known: undoDecisions.popLast()); notice = "Rückgängig gemacht" } }
+    func undo() { if let u = undoStack.popLast() { set(u, undoable: false, known: undoDecisions.popLast()); notice = L("Undone") } }
     func clearTray() { release(out) }
     func release(_ ids: [String]) { set(Dictionary(uniqueKeysWithValues: ids.filter(isOut).map { ($0, Mark?.none) })) }
     func confirmSuspects() { oldSingles = []; UserDefaults.standard.set(true, forKey: "vergroessertGeprueft") }
@@ -417,7 +419,7 @@ final class AppModel {
         let resume = await stopScan()
         // Während des Anhaltens kann ein Bild ersetzt worden sein. Dann gilt die Bestätigung nicht mehr.
         guard ids.allSatisfy(isOut), source.replaced(among: ids.compactMap { byID[$0] }).isEmpty else {
-            notice = "Nichts gelöscht, einige Dateien haben sich geändert. Sieh die Ablage noch einmal durch."
+            notice = L("Nothing was deleted because some files changed. Please look through the tray again.")
             deleting = false; confirming = false; scan(); return
         }
         do {
@@ -426,13 +428,13 @@ final class AppModel {
             do { if !gone.isEmpty { try store.logDeletion(count: gone.count, bytes: size) }; deleted = try store.deleted() } catch { scanError = error.localizedDescription }
             undoStack = []; undoDecisions = []
             dropped(gone)
-            notice = (gone.isEmpty ? "Nichts gelöscht" : "\(Fmt.pictures(gone.count)) gelöscht, \(Fmt.bytes(size))")
-                + (stuck == 0 ? "" : ". \(Fmt.pictures(stuck)) hat macOS nicht gelöscht, \(stuck == 1 ? "es bleibt" : "sie bleiben") hier")
-            if !done.lost.isEmpty { notice = "Achtung: macOS hat auch \(Fmt.pictures(done.lost.count)) gelöscht, die bleiben sollten. Stell sie in der Fotos-App unter „Zuletzt gelöscht“ wieder her." }
+            notice = Fmt.text(gone.isEmpty ? L("Nothing was deleted.") : L("\(gone.count) photos deleted (\(Fmt.bytes(size)))."),
+                              stuck == 0 ? "" : L("macOS did not delete \(stuck) photos. They stay here."))
+            if !done.lost.isEmpty { notice = L("Careful: macOS also deleted \(done.lost.count) photos that you wanted to keep. Restore them in the Photos app under “Recently Deleted”.") }
         } catch {
             let e = error as NSError
             // Im Systemdialog „Nicht erlauben“ gewählt: kein Fehler, alles bleibt in der Ablage.
-            notice = e.domain == PHPhotosErrorDomain && e.code == PHPhotosError.userCancelled.rawValue ? "Nichts gelöscht" : "Löschen fehlgeschlagen: \(error.localizedDescription)"
+            notice = e.domain == PHPhotosErrorDomain && e.code == PHPhotosError.userCancelled.rawValue ? L("Nothing was deleted.") : L("Could not delete: \(error.localizedDescription)")
         }
         deleting = false; confirming = false
         if resume { scan() }
@@ -619,12 +621,12 @@ final class AppModel {
         do { try store?.learn(new, forget: gone, kind: activeModel.kind) } catch { scanError = error.localizedDescription }
     }
     func forgetLessons() {
-        do { try store?.forgetLessons(); store?.adopted = true; lessons = []; decisions = [:]; preferences = [:]; stash = [:]; undoDecisions = undoDecisions.map { $0.mapValues { _ in nil } }; retrain(after: 0); notice = "Gelerntes vergessen"; refreshPurpose() } catch { scanError = error.localizedDescription }
+        do { try store?.forgetLessons(); store?.adopted = true; lessons = []; decisions = [:]; preferences = [:]; stash = [:]; undoDecisions = undoDecisions.map { $0.mapValues { _ in nil } }; retrain(after: 0); notice = L("Learning was reset"); refreshPurpose() } catch { scanError = error.localizedDescription }
     }
 
     func showAlike(_ ids: [String], title: String) {
         let v = ids.compactMap(clip.vector)
-        guard !v.isEmpty else { notice = "Für dieses Bild gibt es noch keinen Vektor"; return }
+        guard !v.isEmpty else { notice = L("This photo has no vector yet"); return }
         if section != .alike { trail = [] }
         trail.append(Place(section: section, alike: alike, reach: alikeReach, loupeID: loupeID, loupe: loupe))
         alike = Alike(title: title, seed: ids, center: VectorMath.center(v), faces: ids.contains { (byID[$0]?.metrics?.faces ?? 0) > 0 })
@@ -719,7 +721,7 @@ final class AppModel {
                 let ready = try await SigLIP.prepare(m, beside: Self.folder(m)) { p in Task { @MainActor [weak self] in if self?.installing == m.id { self?.modelProgress = p } } }
                 if activeModel == m { _ = await stopScan(); siglip = nil }
                 do { try SigLIP.activate(ready, at: Self.folder(m)) } catch { try? FileManager.default.removeItem(at: ready); throw error }
-                notice = "\(m.title) ist eingerichtet"
+                notice = L("\(m.title) is ready")
                 if activeModel == m || siglip == nil { await use(m) }
             } catch {
                 if !Task.isCancelled { modelError = error.localizedDescription }
@@ -737,7 +739,7 @@ final class AppModel {
         do {
             if activeModel == m { siglip = nil }
             try FileManager.default.removeItem(at: Self.folder(m))
-            notice = "\(m.title) gelöscht"
+            notice = L("\(m.title) was deleted")
         } catch { modelError = error.localizedDescription; await loadModel() }
         if resume { scan() }
     }

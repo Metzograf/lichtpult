@@ -30,8 +30,8 @@ public struct Taste: Sendable {
     public func reasons(_ i: Item, _ v: [Float]) -> [Reason] {
         guard v.count == mean.count else { return [] }
         let r = Self.row(v[...], i, mean), n = v.count, p = (0..<6).map { weights[n + $0] * r[n + $0] }
-        return [Reason(name: "Motiv", push: Self.dot(Array(weights[..<n]), Array(r[..<n]))), Reason(name: "Schärfe", push: p[0]), Reason(name: "Bildwirkung", push: p[1]),
-                Reason(name: "Gesichter", push: p[2] + p[3]), Reason(name: "Helligkeit", push: p[4]), Reason(name: "Kontrast", push: p[5]), Reason(name: "Grundwert", push: bias)]
+        return [Reason(name: L("Subject"), push: Self.dot(Array(weights[..<n]), Array(r[..<n]))), Reason(name: L("Sharpness"), push: p[0]), Reason(name: L("Appeal"), push: p[1]),
+                Reason(name: L("Faces"), push: p[2] + p[3]), Reason(name: L("Brightness"), push: p[4]), Reason(name: L("Contrast"), push: p[5]), Reason(name: L("Base value"), push: bias)]
     }
 
     /// Bewusst ohne Apples Gebrauchsfoto-Merkmal und ohne Datum: Beides würde Entscheidungen einer Sitzung auswendig lernen lassen.
@@ -152,7 +152,7 @@ public struct Preference: Sendable, Codable, Equatable {
 /// Welches Bild einer Strecke du bevorzugst. Ausgangspunkt ist die feste Bewertung, davon lernt es Abweichungen.
 public struct PickRule: Sendable, Equatable {
     public static let minimumGroups = 15
-    public static let names = ["schärfer", "schönere Bildwirkung", "bessere Gesichter", "höhere Auflösung", "heller", "mehr Kontrast"]
+    public static let names = [L("sharper"), L("better appeal"), L("better faces"), L("higher resolution"), L("brighter"), L("more contrast")]
     static let standard: [Float] = [2, 0.6, 0.8, 0.08, 0, 0]
     var w = standard
     public var groups = 0

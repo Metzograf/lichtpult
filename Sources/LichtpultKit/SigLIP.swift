@@ -25,7 +25,7 @@ public final class SigLIP: @unchecked Sendable {
 
     public func embed(image: CGImage) throws -> [Float] {
         let d = imageModel.modelDescription
-        guard let (name, desc) = d.inputDescriptionsByName.first, let c = desc.imageConstraint else { throw Failure(errorDescription: "Bildmodell hat ein unerwartetes Format.") }
+        guard let (name, desc) = d.inputDescriptionsByName.first, let c = desc.imageConstraint else { throw Failure(errorDescription: L("The image model has an unexpected format.")) }
         // Modellkarte: auf 256×256 stauchen, nicht beschneiden.
         let v = try MLFeatureValue(cgImage: image, constraint: c, options: [.cropAndScale: NSNumber(value: 2)]) // scaleFill
         return try Self.vector(imageModel.prediction(from: MLDictionaryFeatureProvider(dictionary: [name: v])))
@@ -39,7 +39,7 @@ public final class SigLIP: @unchecked Sendable {
         }
         let (model, tok) = text!
         let ids = tok.siglipInput(query)
-        guard let name = model.modelDescription.inputDescriptionsByName.keys.first else { throw Failure(errorDescription: "Textmodell hat ein unerwartetes Format.") }
+        guard let name = model.modelDescription.inputDescriptionsByName.keys.first else { throw Failure(errorDescription: L("The text model has an unexpected format.")) }
         let a = try MLMultiArray(shape: [1, 64], dataType: .int32)
         for (i, t) in ids.enumerated() { a[i] = NSNumber(value: t) }
         return try Self.vector(model.prediction(from: MLDictionaryFeatureProvider(dictionary: [name: a])))
@@ -47,14 +47,14 @@ public final class SigLIP: @unchecked Sendable {
 
     private static func vector(_ p: MLFeatureProvider) throws -> [Float] {
         guard let n = p.featureNames.first(where: { $0 == "embedding" }) ?? p.featureNames.first, let a = p.featureValue(for: n)?.multiArrayValue
-        else { throw Failure(errorDescription: "Modell lieferte keinen Vektor.") }
+        else { throw Failure(errorDescription: L("The model returned no vector.")) }
         return VectorMath.normalized((0..<a.count).map { a[$0].floatValue })
     }
 
     static func find(_ name: String, in folder: URL) throws -> URL {
         let e = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
         while let u = e?.nextObject() as? URL { if u.lastPathComponent == name { return u } }
-        throw Failure(errorDescription: "\(name) fehlt im Modellordner.")
+        throw Failure(errorDescription: L("\(name) is missing from the model folder."))
     }
 
     // MARK: Einrichten
@@ -66,7 +66,7 @@ public final class SigLIP: @unchecked Sendable {
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         // Download, entpackte Dateien und übersetztes Modell liegen kurz nebeneinander.
         if let free = try parent.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, free < model.bytes * 3 {
-            throw Failure(errorDescription: "Auf dem Mac ist zu wenig Platz. Zum Einrichten müssen \((model.bytes * 3).formatted(.byteCount(style: .file))) frei sein.")
+            throw Failure(errorDescription: L("There is not enough space on this Mac. Setup needs \((model.bytes * 3).formatted(.byteCount(style: .file))) free."))
         }
         let tmp = parent.appending(path: "download-\(UUID().uuidString)"), ready = parent.appending(path: "bereit-\(UUID().uuidString)")
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
@@ -76,7 +76,7 @@ public final class SigLIP: @unchecked Sendable {
             let base = before, target = tmp.appending(path: f.path)
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try await Downloader(target: target) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
-            guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: "\(f.path) hat eine falsche Prüfsumme. Es wurde nichts eingerichtet.") }
+            guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: L("\(f.path) has a wrong checksum. Nothing was installed.")) }
             if f.path.hasSuffix(".zip") { try unzip(target, to: tmp.appending(path: f.path + ".d")) }
             before += f.bytes
         }
@@ -109,9 +109,9 @@ public final class SigLIP: @unchecked Sendable {
             let g = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
             g.setFillColor(c.1); g.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
             let v = try embed(image: g.makeImage()!)
-            guard v.count == model.dimensions, words[n].count == v.count else { throw Failure(errorDescription: "Das Modell liefert Vektoren in einer unerwarteten Länge.") }
+            guard v.count == model.dimensions, words[n].count == v.count else { throw Failure(errorDescription: L("The model returns vectors of an unexpected length.")) }
             let scores = words.map { w in zip(w, v).reduce(Float(0)) { $0 + $1.0 * $1.1 } }
-            guard scores[n] == scores.max() else { throw Failure(errorDescription: "Das Modell hat den Selbsttest nicht bestanden und wurde nicht eingerichtet.") }
+            guard scores[n] == scores.max() else { throw Failure(errorDescription: L("The model did not pass its self-test and was not installed.")) }
         }
     }
 
@@ -127,7 +127,7 @@ public final class SigLIP: @unchecked Sendable {
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
         p.arguments = ["-x", "-k", zip.path, dir.path]
         try p.run(); p.waitUntilExit()
-        guard p.terminationStatus == 0 else { throw Failure(errorDescription: "\(zip.lastPathComponent) ließ sich nicht entpacken.") }
+        guard p.terminationStatus == 0 else { throw Failure(errorDescription: L("Could not unpack \(zip.lastPathComponent).")) }
     }
 
     private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
@@ -144,7 +144,7 @@ public final class SigLIP: @unchecked Sendable {
         }
         func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
             do {
-                guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(errorDescription: "Hugging Face hat den Download abgelehnt.") }
+                guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(errorDescription: L("Hugging Face refused the download.")) }
                 try FileManager.default.moveItem(at: l, to: target)
             } catch { moveError = error }
         }
@@ -164,7 +164,7 @@ struct GemmaTokenizer {
     init(json: URL) throws {
         guard let root = try JSONSerialization.jsonObject(with: Data(contentsOf: json)) as? [String: Any],
               let model = root["model"] as? [String: Any], let v = model["vocab"] as? [String: Int], let m = model["merges"] as? [Any]
-        else { throw SigLIP.Failure(errorDescription: "tokenizer.json hat ein unerwartetes Format.") }
+        else { throw SigLIP.Failure(errorDescription: L("tokenizer.json has an unexpected format.")) }
         self.init(vocab: v, merges: m.compactMap { ($0 as? [String]) ?? ($0 as? String).map { $0.split(separator: " ", maxSplits: 1).map(String.init) } })
     }
 

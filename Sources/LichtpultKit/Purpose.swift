@@ -7,7 +7,7 @@ public struct Motif: Identifiable, Hashable, Sendable {
         case car, shopping, home, notes, travel, chance
         public var id: String { rawValue }
         public var title: String {
-            switch self { case .car: "Auto"; case .shopping: "Einkauf und Pakete"; case .home: "Zuhause und Technik"; case .notes: "Zettel und Texte"; case .travel: "Unterwegs"; case .chance: "Zufall und Weitergeleitetes" }
+            switch self { case .car: L("Car"); case .shopping: L("Shopping and parcels"); case .home: L("Home and tech"); case .notes: L("Notes and texts"); case .travel: L("On the go"); case .chance: L("Accidents and forwards") }
         }
     }
     public let id: String
@@ -26,45 +26,45 @@ public struct Motif: Identifiable, Hashable, Sendable {
 
     // Englische Sätze, weil SigLIP 2 darauf überwiegend trainiert wurde.
     public static let all: [Motif] = [
-        .init("mietwagen", "Mietwagen und Autoschäden", .car, hold: 12, ["a close-up photo of a scratch or dent on a car", "a photo of a car bumper documenting damage", "a photo of a car door and side panel in a rental car parking lot", "a close-up photo of a car wheel rim with scratches"]),
-        .init("kennzeichen", "Kennzeichen", .car, hold: 12, ["a close-up photo of a car license plate", "a photo of the rear of a parked car showing its license plate"]),
-        .init("tacho", "Tacho und Tankanzeige", .car, hold: 12, ["a photo of a car dashboard showing the odometer and fuel gauge", "a close-up photo of a speedometer display"]),
-        .init("parkplatz", "Parkplatz gemerkt", .car, ["a photo of a parking garage level sign", "a photo of a numbered parking space in a parking garage", "a photo of a parking ticket machine or parking ticket"]),
-        .init("autoteile", "Motorraum und Autoteile", .car, hold: 12, ["a photo of a car engine bay", "a photo of a tire sidewall with size markings", "a photo of a car part or fuse box"]),
+        .init("mietwagen", L("Rental cars and car damage"), .car, hold: 12, ["a close-up photo of a scratch or dent on a car", "a photo of a car bumper documenting damage", "a photo of a car door and side panel in a rental car parking lot", "a close-up photo of a car wheel rim with scratches"]),
+        .init("kennzeichen", L("License plates"), .car, hold: 12, ["a close-up photo of a car license plate", "a photo of the rear of a parked car showing its license plate"]),
+        .init("tacho", L("Odometer and fuel gauge"), .car, hold: 12, ["a photo of a car dashboard showing the odometer and fuel gauge", "a close-up photo of a speedometer display"]),
+        .init("parkplatz", L("Parking spots"), .car, ["a photo of a parking garage level sign", "a photo of a numbered parking space in a parking garage", "a photo of a parking ticket machine or parking ticket"]),
+        .init("autoteile", L("Engine and car parts"), .car, hold: 12, ["a photo of a car engine bay", "a photo of a tire sidewall with size markings", "a photo of a car part or fuse box"]),
 
-        .init("preisschild", "Preisschilder und Regale", .shopping, ["a photo of a price tag in a store", "a photo of products on a supermarket shelf", "a photo of a store shelf with price labels"]),
-        .init("produkt", "Produkte und Verpackungen", .shopping, ["a photo of a product package with label", "a close-up photo of an ingredients list on food packaging", "a photo of a bottle label", "a photo of a product box in a store"]),
-        .init("paket", "Pakete und Versandetiketten", .shopping, hold: 3, ["a photo of a cardboard shipping box", "a photo of a shipping label with barcode on a parcel", "a photo of a damaged parcel"]),
-        .init("beleg", "Kassenbons und Rechnungen", .shopping, hold: 36, ["a photo of a store receipt", "a photo of a printed invoice"]),
-        .init("moebel", "Möbel und Ware im Laden", .shopping, ["a photo of furniture on display in a furniture store", "a photo of a lamp or household item for sale in a store"]),
-        .init("verkauf", "Verkaufsfotos", .shopping, hold: 6, ["a photo of a used item for sale in an online classified ad", "a photo of clothes laid flat on the floor for selling online", "a photo of a pair of shoes on the floor for sale"]),
+        .init("preisschild", L("Price tags and shelves"), .shopping, ["a photo of a price tag in a store", "a photo of products on a supermarket shelf", "a photo of a store shelf with price labels"]),
+        .init("produkt", L("Products and packaging"), .shopping, ["a photo of a product package with label", "a close-up photo of an ingredients list on food packaging", "a photo of a bottle label", "a photo of a product box in a store"]),
+        .init("paket", L("Parcels and shipping labels"), .shopping, hold: 3, ["a photo of a cardboard shipping box", "a photo of a shipping label with barcode on a parcel", "a photo of a damaged parcel"]),
+        .init("beleg", L("Receipts and invoices"), .shopping, hold: 36, ["a photo of a store receipt", "a photo of a printed invoice"]),
+        .init("moebel", L("Furniture and goods in stores"), .shopping, ["a photo of furniture on display in a furniture store", "a photo of a lamp or household item for sale in a store"]),
+        .init("verkauf", L("Photos for selling things"), .shopping, hold: 6, ["a photo of a used item for sale in an online classified ad", "a photo of clothes laid flat on the floor for selling online", "a photo of a pair of shoes on the floor for sale"]),
 
-        .init("zaehler", "Zählerstände", .home, hold: 24, ["a close-up photo of an electricity meter", "a photo of a water meter or gas meter reading"]),
-        .init("typenschild", "Typenschilder und Seriennummern", .home, hold: 24, ["a photo of a serial number label on a device", "a close-up photo of an appliance rating plate", "a photo of a barcode sticker"]),
-        .init("technik", "Kabel, Router und Anschlüsse", .home, ["a photo of cables plugged into a router", "a photo of electrical wiring in a wall or a fuse box", "a photo of a circuit board", "a photo of the back of a device with ports and cables"]),
-        .init("handwerk", "Reparatur und Baustelle", .home, hold: 36, extra: 0.01, ["a photo of plumbing pipes under a sink", "a photo of a crack or mold or water damage on a wall", "a photo of a construction site inside an apartment", "a photo of screws, tools and spare parts", "a photo of an empty room in an apartment under renovation"]),
-        .init("geraet", "Geräteanzeigen und Fehlermeldungen", .home, ["a photo of an error message on a screen", "a photo of a thermostat or heating control display", "a photo of a washing machine control panel"]),
-        .init("anleitung", "Anleitungen", .home, ["a photo of an assembly instruction manual page", "a photo of a page of an instruction manual with diagrams"]),
+        .init("zaehler", L("Meter readings"), .home, hold: 24, ["a close-up photo of an electricity meter", "a photo of a water meter or gas meter reading"]),
+        .init("typenschild", L("Type plates and serial numbers"), .home, hold: 24, ["a photo of a serial number label on a device", "a close-up photo of an appliance rating plate", "a photo of a barcode sticker"]),
+        .init("technik", L("Cables, routers and ports"), .home, ["a photo of cables plugged into a router", "a photo of electrical wiring in a wall or a fuse box", "a photo of a circuit board", "a photo of the back of a device with ports and cables"]),
+        .init("handwerk", L("Repairs and construction"), .home, hold: 36, extra: 0.01, ["a photo of plumbing pipes under a sink", "a photo of a crack or mold or water damage on a wall", "a photo of a construction site inside an apartment", "a photo of screws, tools and spare parts", "a photo of an empty room in an apartment under renovation"]),
+        .init("geraet", L("Displays and error messages"), .home, ["a photo of an error message on a screen", "a photo of a thermostat or heating control display", "a photo of a washing machine control panel"]),
+        .init("anleitung", L("Manuals"), .home, ["a photo of an assembly instruction manual page", "a photo of a page of an instruction manual with diagrams"]),
 
-        .init("whiteboard", "Whiteboards und Flipcharts", .notes, hold: 3, ["a photo of a whiteboard with handwriting and diagrams", "a photo of a flipchart with notes", "a photo of sticky notes on a wall"]),
-        .init("notiz", "Handschriftliche Zettel", .notes, hold: 3, ["a photo of a handwritten note on paper", "a photo of a handwritten shopping list"]),
-        .init("dokument", "Briefe und Formulare", .notes, hold: 36, ["a photo of a printed letter or form on a table", "a photo of a page of printed text"]),
-        .init("bildschirm", "Abfotografierte Bildschirme", .notes, ["a photo of a computer monitor screen taken with a phone", "a photo of a laptop screen showing text", "a photo of a TV screen"]),
-        .init("folie", "Vortragsfolien", .notes, hold: 3, ["a photo of a presentation slide projected on a screen", "a photo of a powerpoint slide at a conference talk"]),
-        .init("buchseite", "Buch- und Zeitschriftenseiten", .notes, ["a photo of an open book page with text", "a photo of a magazine page", "a photo of a book cover in a bookstore"]),
-        .init("rezept", "Abfotografierte Rezepte", .notes, standard: false, ["a photo of a recipe in a cookbook", "a photo of a printed recipe with ingredients and instructions"]),
-        .init("code", "QR-Codes, WLAN und Visitenkarten", .notes, ["a photo of a QR code", "a photo of a wifi password on a sign", "a photo of a business card"]),
+        .init("whiteboard", L("Whiteboards and flipcharts"), .notes, hold: 3, ["a photo of a whiteboard with handwriting and diagrams", "a photo of a flipchart with notes", "a photo of sticky notes on a wall"]),
+        .init("notiz", L("Handwritten notes"), .notes, hold: 3, ["a photo of a handwritten note on paper", "a photo of a handwritten shopping list"]),
+        .init("dokument", L("Letters and forms"), .notes, hold: 36, ["a photo of a printed letter or form on a table", "a photo of a page of printed text"]),
+        .init("bildschirm", L("Photos of screens"), .notes, ["a photo of a computer monitor screen taken with a phone", "a photo of a laptop screen showing text", "a photo of a TV screen"]),
+        .init("folie", L("Presentation slides"), .notes, hold: 3, ["a photo of a presentation slide projected on a screen", "a photo of a powerpoint slide at a conference talk"]),
+        .init("buchseite", L("Book and magazine pages"), .notes, ["a photo of an open book page with text", "a photo of a magazine page", "a photo of a book cover in a bookstore"]),
+        .init("rezept", L("Photos of recipes"), .notes, standard: false, ["a photo of a recipe in a cookbook", "a photo of a printed recipe with ingredients and instructions"]),
+        .init("code", L("QR codes, Wi-Fi and business cards"), .notes, ["a photo of a QR code", "a photo of a wifi password on a sign", "a photo of a business card"]),
 
-        .init("aushang", "Aushänge und Öffnungszeiten", .travel, ["a photo of an opening hours sign on a door", "a photo of a notice on a bulletin board", "a photo of an information board with text", "a photo of an advertising poster or flyer"]),
-        .init("fahrplan", "Fahrpläne und Lagepläne", .travel, ["a photo of a train timetable", "a photo of a departure board at a station or airport", "a photo of a map on a sign", "a photo of a street sign or direction sign"]),
-        .init("ticket", "Tickets und Bordkarten", .travel, hold: 6, standard: false, ["a photo of a boarding pass", "a photo of a paper ticket"]),
-        .init("speisekarte", "Speisekarten", .travel, ["a photo of a restaurant menu", "a photo of a menu board in a cafe"]),
-        .init("schluessel", "Schließfach, Zimmernummer, Gepäck", .travel, ["a photo of a hotel room number on a door", "a photo of a locker number or key box", "a photo of a suitcase on the floor"]),
-        .init("essen", "Teller und Getränke", .travel, standard: false, ["a photo of a plate of food in a restaurant", "a photo of a drink on a table"]),
+        .init("aushang", L("Notices and opening hours"), .travel, ["a photo of an opening hours sign on a door", "a photo of a notice on a bulletin board", "a photo of an information board with text", "a photo of an advertising poster or flyer"]),
+        .init("fahrplan", L("Timetables and site maps"), .travel, ["a photo of a train timetable", "a photo of a departure board at a station or airport", "a photo of a map on a sign", "a photo of a street sign or direction sign"]),
+        .init("ticket", L("Tickets and boarding passes"), .travel, hold: 6, standard: false, ["a photo of a boarding pass", "a photo of a paper ticket"]),
+        .init("speisekarte", L("Menus"), .travel, ["a photo of a restaurant menu", "a photo of a menu board in a cafe"]),
+        .init("schluessel", L("Lockers, room numbers, luggage"), .travel, ["a photo of a hotel room number on a door", "a photo of a locker number or key box", "a photo of a suitcase on the floor"]),
+        .init("essen", L("Food and drinks"), .travel, standard: false, ["a photo of a plate of food in a restaurant", "a photo of a drink on a table"]),
 
-        .init("versehen", "Boden, Tasche, Versehen", .chance, extra: 0.02, ["an accidental photo of the floor", "an accidental photo of the inside of a pocket", "a photo of an empty floor with nothing else", "a photo of a blank wall or ceiling"]),
-        .init("meme", "Memes und Spruchbilder", .chance, ["a funny meme with text", "a greeting image with text and flowers sent in a chat", "an image with a quote text", "a screenshot of a social media post"]),
-        .init("grafik", "Logos, Werbung und Grafiken", .chance, ["a digital advertisement banner", "a logo on a white background", "an infographic or chart"]),
+        .init("versehen", L("Floor, pocket, by mistake"), .chance, extra: 0.02, ["an accidental photo of the floor", "an accidental photo of the inside of a pocket", "a photo of an empty floor with nothing else", "a photo of a blank wall or ceiling"]),
+        .init("meme", L("Memes and quotes"), .chance, ["a funny meme with text", "a greeting image with text and flowers sent in a chat", "an image with a quote text", "a screenshot of a social media post"]),
+        .init("grafik", L("Logos, ads and graphics"), .chance, ["a digital advertisement banner", "a logo on a white background", "an infographic or chart"]),
     ]
     public static func named(_ id: String) -> Motif? { all.first { $0.id == id } }
 

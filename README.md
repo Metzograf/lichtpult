@@ -7,30 +7,33 @@ It finds photos that you possibly do not need.
 You decide which photos to delete.
 
 The app analyzes your photos on your Mac. It does not upload them.
-The user interface is in German. This README shows the German labels in quotation marks.
+The user interface uses the language of your Mac.
+The languages are English, German, Spanish, French, Ukrainian, Russian, Simplified Chinese, Hindi and Japanese.
+For all other languages, the app uses English.
+This README shows the English labels in quotation marks.
 
 ## What the app finds
 
 | Label in the app | Content |
 |---|---|
-| "Verwackelt, unscharf" | Blurred photos |
-| "Schwarz" | Black photos |
-| "Überbelichtet" | Photos with too much light |
-| "Leer oder verdeckt" | Empty photos, or photos with a covered lens |
-| "Schlieren auf der Linse" | Photos from a dirty lens |
-| "Strecken" | Many photos of the same scene |
-| "Duplikate" | Photos that are almost the same |
-| "Zweckfotos" | Photos that had a short-term purpose, such as a parking space or a price tag |
-| "Belege und Notizen" | Receipts and notes |
-| "Bildschirmfotos" | Screenshots |
-| "Große Videos" | Videos of 100 MB or more. You can change this limit. |
+| "Blurred" | Blurred photos |
+| "Black" | Black photos |
+| "Too bright" | Photos with too much light |
+| "Empty or covered" | Empty photos, or photos with a covered lens |
+| "Smudged lens" | Photos from a dirty lens |
+| "Scenes" | Many photos of the same scene |
+| "Duplicates" | Photos that are almost the same |
+| "Reminder photos" | Photos that had a short-term purpose, such as a parking space or a price tag |
+| "Receipts and notes" | Receipts and notes |
+| "Screenshots" | Screenshots |
+| "Large videos" | Videos of 100 MB or more. You can change this limit. |
 
 The app has two more pages:
 
-- **"Suche"** finds photos that agree with your description.
-- **"Für dich"** learns from your decisions and suggests photos to delete.
+- **"Search"** finds photos that agree with your description.
+- **"For you"** learns from your decisions and suggests photos to delete.
 
-"Suche", "Für dich" and "Zweckfotos" use an AI model. See [Install the AI model](#install-the-ai-model).
+"Search", "For you" and "Reminder photos" use an AI model. See [Install the AI model](#install-the-ai-model).
 
 ## Requirements
 
@@ -60,12 +63,12 @@ macOS can then ask for access to your photos again after each build.
 
 ## Use the app
 
-1. Click "Fotos-Mediathek öffnen" to use your photo library. To use a folder, click "Ordner wählen …".
+1. Click "Open Photos library" to use your photo library. To use a folder, click "Choose folder …".
 2. If macOS asks for access to your photos, allow full access.
 3. Wait until the scan is complete. You can stop the scan and continue it later.
 4. Select a group on the left side.
 5. Click a photo to make it larger. This click does not mark the photo.
-6. Press `K` to keep the photo. Press `X` to put it in the tray ("Ablage").
+6. Press `K` to keep the photo. Press `X` to put it in the tray.
 7. Open the tray and examine the photos.
 8. Delete the photos and confirm.
 
@@ -74,7 +77,7 @@ macOS can then ask for access to your photos again after each build.
 The app does not download the AI model automatically.
 
 1. Open the settings with `⌘,`.
-2. Find "SigLIP 2 Base" and click "Laden". The download is approximately 356 MB.
+2. Find "SigLIP 2 Base" and click "Download". The download is approximately 356 MB.
 
 The settings also show a larger model, "SigLIP 2 So400m" (1.57 GB). We did not test this model.
 
@@ -89,10 +92,10 @@ The settings also show a larger model, "SigLIP 2 So400m" (1.57 GB). We did not t
 | `⌘Z` | Undo the last mark |
 | `⌘[` | Go back |
 | `⌘1` | Overview |
-| `⌘2` | "Strecken" |
+| `⌘2` | "Scenes" |
 | `⌘3` | Tray |
-| `⌘4` | "Zweckfotos" |
-| `⌘5` | "Für dich" |
+| `⌘4` | "Reminder photos" |
+| `⌘5` | "For you" |
 | `⌘F` | Search |
 | `⌘R` | Find new photos |
 | `⌘O` | Open a folder |
@@ -136,6 +139,7 @@ The app then makes sure that the other photos are still there.
 - **Photos with a short-term purpose:** The app compares each photo with 34 subjects (`Purpose.swift`).
 - **Personal suggestions:** A small model learns from your decisions (`Taste.swift`). It needs a minimum of 25 photos to keep and 25 photos to delete. It makes suggestions only if it passes a test with your earlier decisions.
 - **Data:** The app keeps its results in an SQLite database (`Store.swift`).
+- **Languages:** All texts are in `Languages/Localizable.xcstrings`. You can edit this file with Xcode.
 
 The app is written in Swift and SwiftUI. It does not use third-party Swift packages.
 

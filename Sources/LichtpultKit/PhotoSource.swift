@@ -166,14 +166,14 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     public func moveToTrash(_ ids: [String]) async throws -> TrashResult {
         let found = fetch(ids)
         guard found.count == ids.count else {
-            throw TrashError(errorDescription: "\(ids.count - found.count) Bilder sind nicht mehr in der Mediathek. Es wurde nichts gelöscht. Prüfe die Mediathek neu und versuch es noch einmal.")
+            throw TrashError(errorDescription: L("Some photos are no longer in the library. Nothing was deleted. Find new photos, then try again."))
         }
         // Serien direkt vor dem Löschen frisch ansehen, das Titelbild kann sich geändert haben.
         var key: [String: String] = [:]
         found.enumerateObjects { a, _, _ in key[a.localIdentifier] = a.burstIdentifier }
         let plan = BurstPlan(ids, burst: { key[$0] }, states: bursts(Set(key.values)), partly: Self.partlyWorks != false)
         guard plan.blocked.isEmpty else {
-            throw TrashError(errorDescription: "Eine Serie hat sich inzwischen geändert. Es wurde nichts gelöscht. Öffne die Ablage noch einmal.")
+            throw TrashError(errorDescription: L("A burst has changed in the meantime. Nothing was deleted. Open the tray again."))
         }
         var out = TrashResult(gone: [])
         func round(_ part: [String]) async throws {
@@ -231,10 +231,12 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
             let n = u.lastPathComponent
             out.append(Item(id: u.path, name: n, created: date, modified: v.contentModificationDate, width: w, height: h,
                             bytes: Int64(v.fileSize ?? 0), kind: isVideo ? .video : .photo,
-                            screenshot: n.hasPrefix("Bildschirmfoto") || n.hasPrefix("Screenshot")))
+                            screenshot: Self.screenshots.contains(where: n.hasPrefix)))
         }
         return out.sorted { ($0.created ?? .distantPast) < ($1.created ?? .distantPast) }
     }
+    /// So nennt macOS Bildschirmfotos in den Sprachen, die Lichtpult spricht.
+    static let screenshots = ["Screenshot", "Screen Shot", "Bildschirmfoto", "Captura de pantalla", "Capture d", "Знімок екрана", "Знімок", "Снимок экрана", "截屏", "截圖", "スクリーンショット", "स्क्रीनशॉट"]
     public static let exif: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"; return f
     }()

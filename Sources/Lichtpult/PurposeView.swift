@@ -16,14 +16,14 @@ struct PurposeView: View {
         let all = model.purpose.occasions, shown = only.map { o in all.filter { $0.motif == o } } ?? all
         let ids = shown.flatMap(\.ids), open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: "Zweckfotos", note: "\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", info: "Bilder, die wahrscheinlich nur eine Notiz waren. Favoriten und Bilder mit Gesichtern stehen hier nie." + (model.purpose.held.isEmpty ? "" : " \(Fmt.n(model.purpose.held.count)) weitere sind noch neu und könnten als Nachweis dienen. Sie erscheinen später.")) {
+            PageHead(title: L("Reminder photos"), note: Fmt.list(Fmt.pictures(ids.count), Fmt.bytes(model.bytes(ids))), info: Fmt.text(L("Photos that were probably just a note. Favorites and photos with faces never appear here."), model.purpose.held.isEmpty ? "" : L("\(model.purpose.held.count) more photos are still new and may serve as proof. They appear later."))) {
                 LessMore(value: $model.purposeOptions.strictness, range: 0...1)
                 if only != nil, !ids.isEmpty { PutAway(count: open.count) { model.putOut(open) } }
             }
             if model.siglip == nil && all.isEmpty {
                 NeedsModel()
             } else if all.isEmpty {
-                Empty(title: model.purposeReady ? "Nichts gefunden" : "Bilder werden zugeordnet")
+                Empty(title: model.purposeReady ? L("Nothing found") : L("Sorting photos"))
             } else {
                 chips(all)
                 ScrollViewReader { proxy in
@@ -48,7 +48,7 @@ struct PurposeView: View {
         let motifs = Motif.all.filter { n[$0.id] != nil }.sorted { (n[$0.id]!, $1.id) > (n[$1.id]!, $0.id) }
         return ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                chip(nil, "Alle Motive", n.values.reduce(0, +), "square.grid.2x2")
+                chip(nil, L("All subjects"), n.values.reduce(0, +), "square.grid.2x2")
                 ForEach(motifs) { chip($0.id, $0.title, n[$0.id]!, $0.area.icon) }
             }.padding(.horizontal, 32).padding(.bottom, 14)
         }.scrollIndicators(.never)
@@ -77,9 +77,9 @@ private struct OccasionRow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(motif?.title ?? "").font(.system(size: 14, weight: .semibold))
-                Text("\(when(items)), \(Fmt.pictures(items.count))").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Text(Fmt.list(when(items), Fmt.pictures(items.count))).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
-                Button("Mehr davon") { model.purposeAnchor = occasion.id; model.showAlike(occasion.ids, title: motif?.title ?? "") }.buttonStyle(PultButton()).help("Sucht in der ganzen Mediathek nach ähnlichen Bildern")
+                Button(L("More like this")) { model.purposeAnchor = occasion.id; model.showAlike(occasion.ids, title: motif?.title ?? "") }.buttonStyle(PultButton()).help(L("Looks for similar photos in the whole library"))
                 PutAway(count: open.count) { model.putOut(open) }
             }
             ScrollView(.horizontal) {
@@ -95,10 +95,8 @@ private struct OccasionRow: View {
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 32) }
     }
     private func when(_ i: [Item]) -> String {
-        if let y = occasion.year { return "einzeln aufgenommen \(String(y))" }
-        guard let a = i.first?.created, let b = i.last?.created else { return "Ohne Datum" }
-        if !Calendar.current.isDate(a, inSameDayAs: b) { return "\(Fmt.day(a)) bis \(Fmt.day(b))" }
-        return "\(Fmt.day(a)), \(Fmt.time(a))" + (Fmt.time(a) == Fmt.time(b) ? "" : " bis \(Fmt.time(b))")
+        if let y = occasion.year { return L("taken one by one in \(String(y))") }
+        return Fmt.when(i.first?.created, i.last?.created)
     }
 }
 
@@ -109,12 +107,12 @@ struct AlikeView: View {
         @Bindable var model = model
         let ids = model.alike.ids, open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: "Mehr davon", note: "\(model.alike.title), \(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", info: "Die ähnlichsten zuerst. Favoriten\(model.alike.faces ? "" : ", Bilder mit Gesichtern") und Neues, das noch als Nachweis dienen könnte, fehlen hier.", back: { model.goBack() }) {
+            PageHead(title: L("More like this"), note: Fmt.list(model.alike.title, Fmt.pictures(ids.count), Fmt.bytes(model.bytes(ids))), info: Fmt.text(L("The most similar photos come first."), model.alike.faces ? L("Not shown: favorites, and new photos that may still serve as proof.") : L("Not shown: favorites, photos with faces, and new photos that may still serve as proof.")), back: { model.goBack() }) {
                 LessMore(value: $model.alikeReach, range: 0...1)
                 if !ids.isEmpty { PutAway(count: open.count) { model.putOut(open) } }
             }
-            if ids.isEmpty { Empty(title: "Sonst nichts Ähnliches", text: "Schieb den Regler auf „Mehr“.") }
-            else { ContactSheet(ids: ids, caption: { i in i.created.map { $0.formatted(.dateTime.month(.abbreviated).year().locale(Fmt.de)) } }) }
+            if ids.isEmpty { Empty(title: L("Nothing else is similar"), text: L("Move the slider toward “More”.")) }
+            else { ContactSheet(ids: ids, caption: { i in i.created.map { $0.formatted(.dateTime.month(.abbreviated).year()) } }) }
         }
     }
 }
@@ -123,7 +121,7 @@ struct AlikeView: View {
 struct NeedsModel: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) { Text("Dafür fehlt das Modell").font(.system(size: 15, weight: .semibold)); Button("Modell einrichten") { model.section = .settings }.buttonStyle(PultButton(role: .primary)) }
+        VStack(alignment: .leading, spacing: 14) { Text(L("This needs the model")).font(.system(size: 15, weight: .semibold)); Button(L("Set up model")) { model.section = .settings }.buttonStyle(PultButton(role: .primary)) }
             .padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -139,7 +137,7 @@ struct MotifPicker: View {
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 7) {
                     ForEach(Motif.all.filter { $0.area == a }) { m in
                         Toggle(isOn: Binding(get: { model.purposeOptions.enabled.contains(m.id) }, set: { if $0 { model.purposeOptions.enabled.insert(m.id) } else { model.purposeOptions.enabled.remove(m.id) } })) {
-                            Text(m.title) + Text(m.holdMonths > 1 ? "  ab \(m.holdMonths) Monaten" : "").foregroundStyle(Ink.muted)
+                            Text("\(Text(verbatim: m.title))\(Text(verbatim: m.holdMonths > 1 ? "  " + L("after \(m.holdMonths) months") : "").foregroundStyle(Ink.muted))")
                         }.toggleStyle(.checkbox).font(.row)
                     }
                 }

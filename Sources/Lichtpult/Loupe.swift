@@ -21,18 +21,18 @@ struct LoupeView: View {
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(verdict.color, lineWidth: 3).padding(-8).opacity(verdict == .open ? 0 : 1).animation(.easeOut(duration: 0.15), value: verdict) }
                             .padding(.horizontal, 64).padding(.vertical, 56)
                     }
-                    HStack { step("chevron.left", -1, "Vorheriges Bild"); Spacer(); step("chevron.right", 1, "Nächstes Bild") }.padding(14)
+                    HStack { step("chevron.left", -1, L("Previous photo")); Spacer(); step("chevron.right", 1, L("Next photo")) }.padding(14)
                 }
                 .overlay(alignment: .topLeading) {
-                    Button { model.loupeID = nil } label: { Label("Schließen", systemImage: "xmark") }.buttonStyle(PultButton()).padding(14).padding(.top, 20)
+                    Button { model.loupeID = nil } label: { Label(L("Close"), systemImage: "xmark") }.buttonStyle(PultButton()).padding(14).padding(.top, 20)
                 }
                 .overlay(alignment: .bottom) {
-                    if item.kind == .video { Text("Standbild aus dem Video").font(.note).foregroundStyle(Ink.muted).padding(12) }
+                    if item.kind == .video { Text(L("Still image from the video")).font(.note).foregroundStyle(Ink.muted).padding(12) }
                     else if cloud == .loading {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Wird schärfer") }.font(.note).padding(.horizontal, 13).frame(height: 32)
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Getting sharper")) }.font(.note).padding(.horizontal, 13).frame(height: 32)
                             .background(Ink.pane, in: .capsule).overlay { Capsule().strokeBorder(Ink.line) }.padding(12)
                     } else if cloud == .failed {
-                        Button("iCloud noch einmal versuchen") { retry += 1 }.buttonStyle(PultButton()).padding(12)
+                        Button(L("Try iCloud again")) { retry += 1 }.buttonStyle(PultButton()).padding(12)
                     }
                 }
                 Rectangle().fill(Ink.line).frame(width: 1)
@@ -80,7 +80,7 @@ struct LoupeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Fmt.day(item.created)).font(.system(size: 15, weight: .semibold))
-                Text([Fmt.time(item.created), item.width > 0 ? "\(item.width) × \(item.height)" : "", Fmt.bytes(item.bytes)].filter { !$0.isEmpty }.joined(separator: ", ")).font(.note).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 3)
+                Text(Fmt.list(Fmt.time(item.created), item.width > 0 ? "\(item.width) × \(item.height)" : "", Fmt.bytes(item.bytes))).font(.note).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 3)
                 if !item.name.isEmpty { Text(item.name).font(.note).foregroundStyle(Ink.muted).lineLimit(1).truncationMode(.middle).padding(.top, 2) }
 
                 VerdictPicker(verdict: verdict, keep: { model.keep(item.id) }, out: { model.toggle(item.id) }).padding(.top, 20)
@@ -90,23 +90,23 @@ struct LoupeView: View {
                 }
                 if let m = item.metrics, item.kind == .photo {
                     VStack(spacing: 13) {
-                        meter("Schärfe", Double(1 - min(1, Judge.blurScore(m))), 1 - Double(model.judge.blurLimit))
-                        meter("Helligkeit", Double(m.mean), nil)
-                        meter("Bildwirkung", Double(m.aesthetic + 1) / 2, nil)
-                        if let v = model.tasteValues[item.id] { meter(v > 0.6 ? "Für dich eher weg" : v < 0.4 ? "Für dich eher behalten" : "Für dich unentschieden", Double(v), nil) }
-                        if m.faces > 0 { meter(m.faces == 1 ? "Gesicht" : "\(m.faces) Gesichter", Double(m.faceQuality), nil) }
+                        meter(L("Sharpness"), Double(1 - min(1, Judge.blurScore(m))), 1 - Double(model.judge.blurLimit))
+                        meter(L("Brightness"), Double(m.mean), nil)
+                        meter(L("Appeal"), Double(m.aesthetic + 1) / 2, nil)
+                        if let v = model.tasteValues[item.id] { meter(v > 0.6 ? L("For you: more likely remove") : v < 0.4 ? L("For you: more likely keep") : L("For you: undecided"), Double(v), nil) }
+                        if m.faces > 0 { meter(L("\(m.faces) faces"), Double(m.faceQuality), nil) }
                     }.padding(.top, 24)
-                    if m.analyzedPixels < 300 { HStack(spacing: 4) { Text("Schärfe nicht bewertet"); InfoDot("Beim Scan lag nur eine sehr kleine Vorschau auf dem Mac.") }.font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }
+                    if m.analyzedPixels < 300 { HStack(spacing: 4) { Text(L("Sharpness not rated")); InfoDot(L("During the scan, only a very small preview was on this Mac.")) }.font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }
                 }
                 if let p = model.purpose.motif[item.id].flatMap(Motif.named) {
-                    Label(p.title, systemImage: "pin").font(.rowStrong).help("Zweckfoto").padding(.top, 24)
+                    Label(p.title, systemImage: "pin").font(.rowStrong).help(L("Reminder photo")).padding(.top, 24)
                 }
                 if !similar.isEmpty {
-                    HStack { Text("Ähnliche Bilder").font(.rowStrong); Spacer(); Button("Alle zeigen") { model.showAlike([item.id], title: "Bild vom \(Fmt.day(item.created))") }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }.padding(.top, 28).padding(.bottom, 10)
+                    HStack { Text(L("Similar photos")).font(.rowStrong); Spacer(); Button(L("Show all")) { model.showAlike([item.id], title: L("Photo from \(Fmt.day(item.created))")) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }.padding(.top, 28).padding(.bottom, 10)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
                         ForEach(similar, id: \.self) { s in
                             Button { model.show(s, in: [item.id] + similar) } label: { Thumb(id: s, edge: 160).aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 2)).overlay(alignment: .bottomTrailing) { VerdictDot(verdict: model.verdict(s)) } }
-                                .buttonStyle(.plain).accessibilityLabel("Ähnliches Bild öffnen")
+                                .buttonStyle(.plain).accessibilityLabel(L("Open similar photo"))
                         }
                     }
                 }
@@ -122,7 +122,7 @@ struct LoupeView: View {
                     Capsule().fill(limit.map { v < $0 } == true ? Ink.grease : Ink.accent).frame(width: max(4, g.size.width * min(1, max(0, v))))
                 }.frame(height: 4)
                 .overlay(alignment: .leading) { if let limit { Rectangle().fill(Ink.text).frame(width: 1.5, height: 10).offset(x: g.size.width * limit) } }
-            }.frame(height: 4).help(limit == nil ? "" : "Links vom Strich gilt das Bild als unscharf")
+            }.frame(height: 4).help(limit == nil ? "" : L("Left of the line, the photo counts as blurred"))
         }.accessibilityElement(children: .combine)
     }
 }

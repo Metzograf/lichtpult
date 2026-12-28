@@ -22,9 +22,9 @@ struct SettingsView: View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Einstellungen").font(.title).padding(.top, 22).padding(.bottom, 20)
+                Text(L("Settings")).font(.title).padding(.top, 22).padding(.bottom, 20)
 
-                block("Modell", info: "Macht die Suche in eigenen Worten und ähnliche Bilder möglich. Es rechnet nur auf diesem Mac. Beim Wechsel werden nur fehlende Bilder neu berechnet, deine Markierungen bleiben.") {
+                block(L("Model"), info: L("Lets you search in your own words and find similar photos. It runs only on this Mac. If you switch, only missing photos are calculated again. Your marks stay.")) {
                     VStack(spacing: 0) {
                         ForEach(EmbeddingModel.all) { m in
                             ModelRow(spec: m) { removing = m }
@@ -34,53 +34,52 @@ struct SettingsView: View {
                     if let e = model.modelError { Text(e).font(.row).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
                 }
 
-                block("Lernen", info: "Gespeichert werden Zahlen zum Motiv, Messwerte und der Aufnahmetag, nur auf diesem Mac. Ist ein Bild gelöscht, bleibt das ohne Verweis auf das Bild erhalten.") { LearnSettings() }
+                block(L("Learning"), info: L("Lichtpult stores numbers about the subject, measurements and the day of the photo, only on this Mac. If a photo is deleted, these stay without a link to the photo.")) { LearnSettings() }
 
-                block("Unschärfe", "\(Fmt.pictures(model.findings[.blurred]?.count ?? 0))") {
+                block(L("Blur"), Fmt.pictures(model.findings[.blurred]?.count ?? 0)) {
                     LessMore(value: $model.strictness, range: 0...1, width: nil)
                 }
 
-                block("Strecken", "\(Fmt.n(model.series.count)) Strecken", info: "Aufnahmen gehören zusammen, wenn sie sich ähneln und die Pause dazwischen nicht zu lang ist.") {
-                    line("Längste Pause") {
+                block(L("Scenes"), Fmt.scenes(model.series.count), info: L("Shots belong together if they are similar and the pause between them is not too long.")) {
+                    line(L("Longest pause")) {
                         Picker("", selection: $model.tuning.gap) {
-                            Text("30 Sekunden").tag(30.0); Text("1 Minute").tag(60.0); Text("3 Minuten").tag(180.0)
-                            Text("10 Minuten").tag(600.0); Text("30 Minuten").tag(1800.0); Text("2 Stunden").tag(7200.0)
-                        }.labelsHidden().fixedSize().accessibilityLabel("Längste Pause")
+                            ForEach([30.0, 60, 180, 600, 1800, 7200], id: \.self) { s in Text(Duration.seconds(s).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))).tag(s) }
+                        }.labelsHidden().fixedSize().accessibilityLabel(L("Longest pause"))
                     }
                     LessMore(value: $model.tuning.series, range: 0.60...0.95, flipped: true, width: nil)
                 }
 
-                block("Duplikate", "\(Fmt.n(model.duplicates.count)) Gruppen", info: "Verglichen wird die ganze Mediathek, egal wann aufgenommen.") {
+                block(L("Duplicates"), Fmt.groups(model.duplicates.count), info: L("Compares the whole library, no matter when you took the photos.")) {
                     LessMore(value: $model.tuning.duplicates, range: 0.94...0.995, flipped: true, width: nil)
                 }
 
-                block("Zweckfotos", "\(Fmt.pictures(model.purpose.motif.count))", info: "Motive mit einer Frist erscheinen erst, wenn du sie als Nachweis kaum noch brauchst.") {
+                block(L("Reminder photos"), Fmt.pictures(model.purpose.motif.count), info: L("Subjects with a waiting time appear only when you hardly need them as proof anymore.")) {
                     LessMore(value: $model.purposeOptions.strictness, range: 0...1, width: nil)
                     MotifPicker()
                 }
 
-                block("Große Videos", "\(Fmt.n(model.findings[.bigVideo]?.count ?? 0)) Videos") {
-                    line("Ab") {
+                block(L("Large videos"), Fmt.videos(model.findings[.bigVideo]?.count ?? 0)) {
+                    line(L("From")) {
                         Picker("", selection: $model.tuning.bigVideo) {
                             ForEach([50, 100, 250, 500, 1000] as [Int64], id: \.self) { Text(Fmt.bytes($0 * 1_000_000)).tag($0 * 1_000_000) }
-                        }.labelsHidden().fixedSize().accessibilityLabel("Große Videos anzeigen ab")
+                        }.labelsHidden().fixedSize().accessibilityLabel(L("Show large videos from"))
                     }
                 }
 
-                block("iCloud", info: "Ohne Haken nutzt der Scan nur Vorschauen, die schon auf dem Mac liegen.") {
-                    Toggle("Fehlende Vorschauen aus iCloud laden", isOn: $model.network).toggleStyle(.checkbox).font(.row)
+                block("iCloud", info: L("If this is off, the scan uses only previews that are already on this Mac.")) {
+                    Toggle(L("Load missing previews from iCloud"), isOn: $model.network).toggleStyle(.checkbox).font(.row)
                 }
 
-                block("Daten", info: "Bilder werden nie kopiert. Gespeichert sind Messwerte, Bildvektoren und deine Markierungen. Für Strecken und Duplikate sind es \(Fmt.n(model.visionCount)) Vektoren mit je 768 Werten aus Apple Vision, berechnet aus Vorschauen mit \(Quality.workingEdge) Pixeln.") {
-                    fact("Ausgewertet", Fmt.n(model.items.count { $0.state == .analyzed }))
-                    fact("Datenbank", Fmt.bytes(model.databaseBytes))
-                    if model.deleted.count > 0 { fact("Bisher gelöscht", Fmt.bytes(model.deleted.bytes)) }
-                    Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([AppModel.support]) }.buttonStyle(PultButton())
+                block(L("Data"), info: L("Your photos are never copied. Lichtpult stores measurements, image vectors and your marks. Scenes and duplicates use vectors from Apple Vision (\(Fmt.n(model.visionCount)) × 768 values), calculated from previews of \(Fmt.n(Quality.workingEdge)) pixels.")) {
+                    fact(L("Analyzed"), Fmt.n(model.items.count { $0.state == .analyzed }))
+                    fact(L("Database"), Fmt.bytes(model.databaseBytes))
+                    if model.deleted.count > 0 { fact(L("Deleted so far"), Fmt.bytes(model.deleted.bytes)) }
+                    Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([AppModel.support]) }.buttonStyle(PultButton())
                 }
 
                 HStack {
                     Spacer()
-                    Button("Regler zurücksetzen") { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
+                    Button(L("Reset sliders")) { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
                         .buttonStyle(PultButton()).disabled(model.tuning == .init() && model.strictness == 0.5 && model.purposeOptions == .init())
                 }.padding(.top, 20).overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
             }
@@ -88,11 +87,11 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { model.refreshModelFacts() }
-        .confirmationDialog("\(removing?.title ?? "Modell") löschen?", isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
-            Button("Modell löschen", role: .destructive) { Task { await model.removeModel(m) } }
-            Button("Abbrechen", role: .cancel) {}
+        .confirmationDialog(L("Delete \(removing?.title ?? "")?"), isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
+            Button(L("Delete model"), role: .destructive) { Task { await model.removeModel(m) } }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { m in
-            Text("\(model.installed[m.id].map { "Macht \(Fmt.bytes($0)) frei. " } ?? "")Für die Suche musst du es dann neu laden. Deine Bilder bleiben.")
+            Text(Fmt.text(model.installed[m.id].map { L("Frees \(Fmt.bytes($0)).") } ?? "", L("To search, you will need to download it again. Your photos stay.")))
         }
     }
 
@@ -117,25 +116,25 @@ private struct ModelRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: active ? "largecircle.fill.circle" : "circle").font(.system(size: 14)).foregroundStyle(active ? Ink.accent : Ink.muted).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) { Text(spec.title).font(.rowStrong); InfoDot("\(Fmt.n(spec.dimensions)) Werte je Bild, sieht \(spec.imageEdge) × \(spec.imageEdge) Pixel. Lizenz Apache 2.0, von huggingface.co/\(spec.repo). \(status(size))") }.frame(height: 18)
+                HStack(spacing: 4) { Text(spec.title).font(.rowStrong); InfoDot(Fmt.text(L("Values per photo: \(Fmt.n(spec.dimensions)). Input: \(Fmt.n(spec.imageEdge)) × \(Fmt.n(spec.imageEdge)) pixels. Apache 2.0 license, from huggingface.co/\(spec.repo)."), status(size))) }.frame(height: 18)
                 Text(spec.summary).font(.row).foregroundStyle(Ink.muted)
-                if loading { ProgressView(value: model.modelProgress ?? 0) { Text((model.modelProgress ?? 0) < 0.999 ? "\(Int((model.modelProgress ?? 0) * 100)) % geladen" : "Wird eingerichtet und geprüft").font(.note).monospacedDigit() }.padding(.top, 4) }
+                if loading { ProgressView(value: model.modelProgress ?? 0) { Text((model.modelProgress ?? 0) < 0.999 ? L("\(Fmt.percent(Int((model.modelProgress ?? 0) * 100))) loaded") : L("Setting up and checking")).font(.note).monospacedDigit() }.padding(.top, 4) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
-                if loading { Button("Abbrechen") { model.cancelInstall() }.buttonStyle(PultButton()) }
+                if loading { Button(L("Cancel")) { model.cancelInstall() }.buttonStyle(PultButton()) }
                 else if size != nil {
-                    if active { Text("Aktiv").font(.rowStrong).foregroundStyle(Ink.accent).padding(.trailing, 4) }
-                    else { Button("Verwenden") { Task { await model.use(spec) } }.buttonStyle(PultButton(role: .primary)) }
-                    Button("Neu installieren") { model.install(spec) }.buttonStyle(PultButton()).help("Lädt \(Fmt.bytes(spec.bytes)) neu. Bis alles geprüft ist, bleibt das vorhandene Modell im Einsatz.")
-                    Button("Löschen …", action: remove).buttonStyle(PultButton())
+                    if active { Text(L("Active")).fixedSize().font(.rowStrong).foregroundStyle(Ink.accent).padding(.trailing, 4) }
+                    else { Button(L("Use")) { Task { await model.use(spec) } }.buttonStyle(PultButton(role: .primary)) }
+                    Button(L("Reinstall")) { model.install(spec) }.buttonStyle(PultButton()).help(L("Downloads \(Fmt.bytes(spec.bytes)) again. The current model stays in use until everything is checked."))
+                    Button(L("Delete …"), action: remove).buttonStyle(PultButton())
                 } else {
-                    Button("Laden, \(Fmt.bytes(spec.bytes))") { model.install(spec) }.buttonStyle(PultButton(role: active ? .primary : .plain))
+                    Button(L("Download (\(Fmt.bytes(spec.bytes)))")) { model.install(spec) }.buttonStyle(PultButton(role: active ? .primary : .plain))
                 }
             }.disabled(!loading && (model.installing != nil || model.switching))
         }.padding(.vertical, 14)
     }
     private func status(_ size: Int64?) -> String {
         let n = model.vectorCounts[spec.kind] ?? 0
-        return (size.map { "Installiert, belegt \(Fmt.bytes($0)). " } ?? "Nicht installiert. ") + (n == 0 ? "Noch keine Vektoren." : "\(Fmt.n(n)) Vektoren gespeichert.")
+        return Fmt.text(size.map { L("Installed, uses \(Fmt.bytes($0)).") } ?? L("Not installed."), n == 0 ? L("No vectors yet.") : L("Stored vectors: \(Fmt.n(n))."))
     }
 }

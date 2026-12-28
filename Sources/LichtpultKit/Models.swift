@@ -27,7 +27,7 @@ public struct EmbeddingModel: Sendable, Identifiable, Equatable {
     private static let tokenizer = File(repo: baseRepo, revision: baseRevision, path: "tokenizer.zip", bytes: 5_460_173, sha256: "c37f2a8e8555d8561109564c4f60ee962b0072abddcfcfd599d321469d6d1ef5")
 
     public static let base = EmbeddingModel(
-        id: "siglip2-base", title: "SigLIP 2 Base", summary: "Klein und schnell. Reicht für die meisten Suchen.",
+        id: "siglip2-base", title: "SigLIP 2 Base", summary: L("Small and fast. Good enough for most searches."),
         repo: baseRepo, dimensions: 768, imageEdge: 256, kind: .siglip, folder: "siglip2",
         imagePackage: "ImageEncoder.mlpackage", textPackage: "TextEncoder.mlpackage",
         files: [
@@ -40,7 +40,7 @@ public struct EmbeddingModel: Sendable, Identifiable, Equatable {
         func f(_ path: String, _ bytes: Int64, _ sha: String) -> File { File(repo: bigRepo, revision: bigRevision, path: path, bytes: bytes, sha256: sha) }
         let weights = "Data/com.apple.CoreML/weights/weight.bin", spec = "Data/com.apple.CoreML/model.mlmodel"
         return EmbeddingModel(
-            id: "siglip2-so400m", title: "SigLIP 2 So400m", summary: "Erkennt feinere Details, rechnet aber deutlich länger pro Bild.",
+            id: "siglip2-so400m", title: "SigLIP 2 So400m", summary: L("Sees finer details but takes much longer per photo."),
             repo: bigRepo, dimensions: 1152, imageEdge: 384, kind: .so400m, folder: "siglip2-so400m",
             imagePackage: "siglip2_image.mlpackage", textPackage: "siglip2_text.mlpackage",
             files: [

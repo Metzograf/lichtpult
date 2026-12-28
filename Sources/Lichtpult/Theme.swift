@@ -1,3 +1,4 @@
+import LichtpultKit
 import SwiftUI
 
 /// Vorbild ist das Leuchtpult im Fotolabor: kühle, helle Fläche und Kontaktbögen.
@@ -26,17 +27,36 @@ extension Font {
 }
 
 enum Fmt {
-    static func bytes(_ b: Int64) -> String { b.formatted(.byteCount(style: .file)) }
+    static func bytes(_ b: Int64) -> String { b.formatted(.byteCount(style: .file, spellsOutZero: false)) }
     static func n(_ i: Int) -> String { i.formatted() }
-    static func pictures(_ i: Int) -> String { i == 1 ? "1 Bild" : "\(n(i)) Bilder" }
-    static let de = Locale(identifier: "de_DE")
-    static func day(_ d: Date?) -> String { d?.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year().locale(de)) ?? "Ohne Datum" }
-    static func time(_ d: Date?) -> String { d?.formatted(.dateTime.hour().minute().locale(de)) ?? "" }
-    static func span(_ s: TimeInterval) -> String {
+    static func percent(_ i: Int) -> String { (Double(i) / 100).formatted(.percent.precision(.fractionLength(0))) }
+    static func pictures(_ i: Int) -> String { L("\(i) photos") }
+    static func videos(_ i: Int) -> String { L("\(i) videos") }
+    static func objects(_ i: Int) -> String { L("\(i) items") }
+    static func scenes(_ i: Int) -> String { L("\(i) scenes") }
+    static func groups(_ i: Int) -> String { L("\(i) groups") }
+    static func shots(_ i: Int) -> String { L("\(i) shots") }
+    static func month(_ d: Date) -> String { d.formatted(.dateTime.month(.wide).year()) }
+    static func day(_ d: Date?) -> String { d?.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year()) ?? L("No date") }
+    static func time(_ d: Date?) -> String { d?.formatted(.dateTime.hour().minute()) ?? "" }
+    /// Tag und Uhrzeit, bei mehreren Bildern vom ersten bis zum letzten.
+    static func when(_ a: Date?, _ b: Date?) -> String {
+        guard let a, let b else { return L("No date") }
+        if !Calendar.current.isDate(a, inSameDayAs: b) { return L("\(day(a)) to \(day(b))") }
+        return list(day(a), time(a) == time(b) ? time(a) : L("\(time(a)) to \(time(b))"))
+    }
+    static func left(_ s: TimeInterval) -> String {
         let m = Int(s / 60)
-        return s < 60 ? "weniger als 1 Minute" : m < 60 ? "etwa \(m) Min." : "etwa " + "\(m / 60) Std. \(m % 60) Min."
+        return s < 60 ? L("Less than 1 min left") : m < 60 ? L("About \(m) min left") : L("About \(m / 60) h \(m % 60) min left")
     }
     static func duration(_ s: Double) -> String { Duration.seconds(s).formatted(.time(pattern: .minuteSecond)) }
+
+    private static let language = Bundle.main.preferredLocalizations.first ?? "en"
+    /// Angaben nebeneinander, mit dem Komma der jeweiligen Sprache.
+    static func list(_ parts: String...) -> String { list(parts) }
+    static func list(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: language.hasPrefix("zh") ? "，" : language == "ja" ? "、" : ", ") }
+    /// Ganze Sätze hintereinander. Chinesisch und Japanisch setzen dazwischen kein Leerzeichen.
+    static func text(_ parts: String...) -> String { parts.filter { !$0.isEmpty }.joined(separator: language.hasPrefix("zh") || language == "ja" ? "" : " ") }
 }
 
 // MARK: Knöpfe
@@ -50,7 +70,7 @@ struct PultButton: ButtonStyle {
         let c: ButtonStyleConfiguration; let role: Role; let enabled: Bool
         @State private var hover = false
         var body: some View {
-            c.label.font(.system(size: 13, weight: .medium)).lineLimit(1)
+            c.label.font(.system(size: 13, weight: .medium)).lineLimit(1).fixedSize()
                 .foregroundStyle(role == .plain ? Ink.text : (role == .primary ? Ink.pane : Ink.pane))
                 .padding(.horizontal, 12).frame(height: 30)
                 .background(fill, in: .rect(cornerRadius: 7))

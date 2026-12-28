@@ -10,21 +10,21 @@ struct HowItLearns: View {
         let t = model.learning ? model.taste : nil
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("So lernt Lichtpult").font(.title)
+                Text(L("How Lichtpult learns")).font(.title)
                 Spacer()
-                Button("Fertig") { model.explaining = false }.buttonStyle(PultButton()).keyboardShortcut(.cancelAction)
+                Button(L("Done")) { model.explaining = false }.buttonStyle(PultButton()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 18)
             Rectangle().fill(Ink.line).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.learning { Text("Lernen ist aus").font(.row).padding(.bottom, 20) }
-                    step(1, "Du entscheidest", "Legst du viele Bilder auf einmal ab, zählt jedes einzelne weniger, weil du sie nicht einzeln beurteilt hast. Überzählige aus Strecken zählen nicht, denn sie waren nur doppelt. Deine Entscheidungen wiegen so viel wie \(Fmt.n(Int(model.decidedWeight.out.rounded()))) einzelne „Weg“ und \(Fmt.n(Int(model.decidedWeight.keep.rounded()))) einzelne „Behalten“.") { decisions }
-                    step(2, "Aus jedem Bild werden Zahlen", "Jeder Strich ist eine von \(Fmt.n(model.activeModel.dimensions)) Zahlen, mit denen \(model.activeModel.title) das Motiv beschreibt. Ähnliche Motive bekommen ähnliche Zahlen. Dazu kommen Schärfe, Bildwirkung, Gesichter, Helligkeit und Kontrast. Das Datum sieht das Modell nicht.") { numbers }
-                    step(3, "Lichtpult sucht die Grenze", "Jede Zahl bekommt ein Gewicht, bis Behaltenes und Weggelegtes möglichst weit auseinander liegen (logistische Regression). Favoriten und unmarkierte Bilder zählen schwach als „Behalten“. Jedes Bild wurde von einem Modell einsortiert, das den jeweiligen Tag nicht kannte. Beide Farben sind für sich skaliert.") { border(t) }
-                    step(4, "Es prüft sich selbst", "Lichtpult hält beim Üben ganze Tage zurück und sagt danach voraus, was du dort entschieden hast. Verglichen werden Paare aus einem behaltenen und einem weggelegten Bild. Vorschläge gibt es ab \(Int(Taste.minimumQuality * 100)) von 100 richtigen, Raten schafft 50.") { check(t) }
-                    step(5, "Daraus wird ein Vorschlag", "Was sicher genug nach „Weg“ aussieht, steht unter „Für dich“. Favoriten, mögliche Belege und Bilder der letzten 30 Tage nie. Der Grundwert gilt für alle Bilder gleich und zeigt, wohin Lichtpult ohne weitere Hinweise neigt.", last: true) { example(t) }
+                    if !model.learning { Text(L("Learning is off")).font(.row).padding(.bottom, 20) }
+                    step(1, L("You decide"), L("If you remove many photos at once, each one counts less, because you did not judge them one by one. Extra photos from scenes do not count. They were only duplicates. In total, your decisions weigh as much as \(Fmt.n(Int(model.decidedWeight.out.rounded()))) × “Remove” and \(Fmt.n(Int(model.decidedWeight.keep.rounded()))) × “Keep”.")) { decisions }
+                    step(2, L("Each photo becomes numbers"), L("Each line is one of \(Fmt.n(model.activeModel.dimensions)) numbers that \(model.activeModel.title) uses to describe the subject. Similar subjects get similar numbers. Sharpness, appeal, faces, brightness and contrast are added. The model does not see the date.")) { numbers }
+                    step(3, L("Lichtpult looks for the border"), L("Each number gets a weight until kept and removed photos are as far apart as possible (logistic regression). Favorites and unmarked photos count weakly as “Keep”. Each photo was placed by a model that had not seen that day. The two colors have separate scales.")) { border(t) }
+                    step(4, L("It checks itself"), L("While it practices, Lichtpult holds back whole days. Then it predicts what you decided on those days. It compares pairs of one kept and one removed photo. Suggestions start at \(Fmt.n(Int(Taste.minimumQuality * 100))) correct out of 100. Guessing gets 50.")) { check(t) }
+                    step(5, L("This becomes a suggestion"), L("Photos that look enough like “Remove” appear under “For you”. Favorites, possible receipts and photos from the last 30 days never do. The base value is the same for all photos. It shows which way Lichtpult leans without other clues."), last: true) { example(t) }
                     Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 24)
-                    HStack(spacing: 4) { Text("Bestes Bild in Strecken").font(.system(size: 14, weight: .semibold)); InfoDot("Das lernt Lichtpult getrennt. Zuerst zählt eine feste Regel aus Schärfe, Gesichtern und Bildwirkung. Die gelernte Regel übernimmt nur, wenn sie auf anderen Strecken besser trifft.") }.padding(.bottom, 8)
+                    HStack(spacing: 4) { Text(L("Best photo in scenes")).font(.system(size: 14, weight: .semibold)); InfoDot(L("Lichtpult learns this separately. At first, a fixed rule uses sharpness, faces and appeal. The learned rule takes over only if it does better on other scenes.")) }.padding(.bottom, 8)
                     series
                 }.padding(28)
             }
@@ -45,10 +45,10 @@ struct HowItLearns: View {
     private var decisions: some View {
         let o = model.decidedOut, k = model.decidedKeep
         return
-            HStack(spacing: 32) { tally("Weg", o, Ink.grease); tally("Behalten", k, Ink.keep) }
+            HStack(spacing: 32) { tally(L("Remove"), o, Ink.grease); tally(L("Keep"), k, Ink.keep) }
     }
     private func tally(_ t: String, _ n: Int, _ c: Color) -> some View {
-            HStack(spacing: 7) { Circle().fill(c).frame(width: 8, height: 8); Text("\(Fmt.n(n)) \(t)").font(.system(size: 15, weight: .semibold)).monospacedDigit() }
+            HStack(spacing: 7) { Circle().fill(c).frame(width: 8, height: 8); Text(verbatim: "\(t)  \(Fmt.n(n))").font(.system(size: 15, weight: .semibold)).monospacedDigit() }
             .accessibilityElement(children: .combine)
     }
 
@@ -75,7 +75,7 @@ struct HowItLearns: View {
         }
     }
     private var missing: some View {
-        Text(model.learning ? "\(Fmt.n(model.decidedOut)) von \(Taste.minimumOut) weg, \(Fmt.n(model.decidedKeep)) von \(Taste.minimumKeep) behalten" : "Ausgeschaltet.")
+        Text(model.learning ? Fmt.list(L("Removed: \(Fmt.n(model.decidedOut)) of \(Fmt.n(Taste.minimumOut))"), L("Kept: \(Fmt.n(model.decidedKeep)) of \(Fmt.n(Taste.minimumKeep))")) : L("Off"))
             .font(.row).monospacedDigit().padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8))
     }
 
@@ -85,8 +85,8 @@ struct HowItLearns: View {
         VStack(alignment: .leading, spacing: 12) {
             if let t, t.quality > 0 {
                 Scale(value: t.quality).frame(height: 44)
-                Text(t.isUseful ? "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Vorschläge an." : "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Noch zu wenig.").font(.rowStrong).monospacedDigit()
-            } else if t != nil { Text("Noch zu wenige Tage zum Prüfen").font(.row) }
+                Text(Fmt.text(L("Pairs correct: \(Fmt.n(Int((t.quality * 100).rounded()))) of 100."), t.isUseful ? L("Suggestions are on.") : L("Not enough yet."))).font(.rowStrong).monospacedDigit()
+            } else if t != nil { Text(L("Not enough days to check yet")).font(.row) }
         }
     }
 
@@ -100,21 +100,21 @@ struct HowItLearns: View {
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
                         Thumb(id: id).frame(width: 190, height: 190).clipShape(.rect(cornerRadius: 8))
-                        Text("\(p) % Weg").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(p >= 50 ? Ink.grease : Ink.keep)
-                        if examples.count > 1 { Button("Anderes Bild") { at = (at + 1) % examples.count }.buttonStyle(PultButton()) }
+                        Text(verbatim: "\(L("Remove"))  \(Fmt.percent(p))").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundStyle(p >= 50 ? Ink.grease : Ink.keep)
+                        if examples.count > 1 { Button(L("Another photo")) { at = (at + 1) % examples.count }.buttonStyle(PultButton()) }
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("spricht für Behalten").foregroundStyle(Ink.keep); Spacer(); Text("spricht für Weg").foregroundStyle(Ink.grease) }.font(.note).padding(.leading, 104)
+                        HStack { Text(L("speaks for Keep")).foregroundStyle(Ink.keep); Spacer(); Text(L("speaks for Remove")).foregroundStyle(Ink.grease) }.font(.note).padding(.leading, 142)
                         ForEach(r, id: \.name) { x in
-                            HStack(spacing: 12) { Text(x.name).font(.row).frame(width: 92, alignment: .leading); Push(part: CGFloat(x.push / top)).frame(height: 14) }
-                                .accessibilityElement(children: .ignore).accessibilityLabel("\(x.name): spricht für \(x.push > 0 ? "Weg" : "Behalten")")
+                            HStack(spacing: 12) { Text(x.name).font(.row).lineLimit(1).minimumScaleFactor(0.75).frame(width: 130, alignment: .leading); Push(part: CGFloat(x.push / top)).frame(height: 14) }
+                                .accessibilityElement(children: .ignore).accessibilityLabel("\(x.name): \(x.push > 0 ? L("speaks for Remove") : L("speaks for Keep"))")
                         }
                         let near = model.nearestDecided(id)
                         if !near.isEmpty {
-                            Text("Deine ähnlichsten Entscheidungen").font(.note).foregroundStyle(Ink.muted).padding(.top, 8)
+                            Text(L("Your most similar decisions")).font(.note).foregroundStyle(Ink.muted).padding(.top, 8)
                             HStack(spacing: 6) { ForEach(near, id: \.id) { n in
                                 Thumb(id: n.id).frame(width: 66, height: 66).clipShape(.rect(cornerRadius: 5)).overlay(alignment: .bottomTrailing) { VerdictDot(verdict: n.keep ? .keep : .out) }
-                                    .accessibilityElement(children: .ignore).accessibilityLabel(n.keep ? "Ähnliches Bild, behalten" : "Ähnliches Bild, weg")
+                                    .accessibilityElement(children: .ignore).accessibilityLabel(n.keep ? L("Similar photo, kept") : L("Similar photo, removed"))
                             } }
                         }
                     }
@@ -130,11 +130,11 @@ struct HowItLearns: View {
         VStack(alignment: .leading, spacing: 12) {
             if let r {
                 if r.isBetter {
-                    Text("Gelernt: \(Int((r.quality * 100).rounded())) statt \(Int((r.before * 100).rounded())) von 100 Paaren richtig").font(.rowStrong).monospacedDigit()
-                    if !r.changes.more.isEmpty { Text("Dir wichtiger als üblich: \(r.changes.more.joined(separator: ", "))").font(.row) }
-                    if !r.changes.less.isEmpty { Text("Dir weniger wichtig: \(r.changes.less.joined(separator: ", "))").font(.row) }
-                } else { Text("Die feste Regel trifft deine Wahl am besten").font(.rowStrong) }
-            } else if model.learning { Text("\(n) von \(PickRule.minimumGroups) Strecken gesammelt").font(.rowStrong).monospacedDigit() }
+                    Text(L("Learned: \(Fmt.n(Int((r.quality * 100).rounded()))) instead of \(Fmt.n(Int((r.before * 100).rounded()))) of 100 pairs correct")).font(.rowStrong).monospacedDigit()
+                    if !r.changes.more.isEmpty { Text(L("More important to you than usual: \(Fmt.list(r.changes.more))")).font(.row) }
+                    if !r.changes.less.isEmpty { Text(L("Less important to you: \(Fmt.list(r.changes.less))")).font(.row) }
+                } else { Text(L("The fixed rule matches your choices best")).font(.rowStrong) }
+            } else if model.learning { Text(L("Scenes collected: \(Fmt.n(n)) of \(Fmt.n(PickRule.minimumGroups))")).font(.rowStrong).monospacedDigit() }
         }
     }
 
@@ -182,12 +182,12 @@ private struct Split: View {
                 Rectangle().fill(Ink.line).frame(width: g.size.width, height: 1).position(x: g.size.width / 2, y: h)
                 if let limit {
                     Path { p in p.move(to: .init(x: limit * g.size.width, y: 0)); p.addLine(to: .init(x: limit * g.size.width, y: g.size.height)) }.stroke(Ink.text, style: .init(lineWidth: 1, dash: [3, 3]))
-                    Text("ab hier Vorschlag").font(.note).foregroundStyle(Ink.text).fixedSize().position(x: limit * g.size.width - 52, y: 7)
+                    Text(L("suggested from here")).font(.note).foregroundStyle(Ink.text).lineLimit(1).frame(width: max(0, limit * g.size.width - 6), alignment: .trailing).position(x: (limit * g.size.width - 6) / 2, y: 7)
                 }
             }
-            HStack { Text("bleibt eher"); Spacer(); Text("kommt eher weg") }.font(.note).foregroundStyle(Ink.muted)
+            HStack { Text(L("more likely stays")); Spacer(); Text(L("more likely goes")) }.font(.note).foregroundStyle(Ink.muted)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Verteilung deiner Entscheidungen von „bleibt eher“ bis „kommt eher weg“")
+        .accessibilityElement(children: .ignore).accessibilityLabel(L("Your decisions, from “more likely stays” to “more likely goes”"))
     }
     private func bins(_ keep: Bool, _ n: Int) -> [CGFloat] {
         var b = [CGFloat](repeating: 0, count: n)
@@ -205,8 +205,8 @@ private struct Scale: View {
             Capsule().fill(Ink.sunken).frame(width: w, height: 8).position(x: w / 2, y: 8)
             Capsule().fill(ok ? Ink.keep : Ink.muted).frame(width: max(8, x(value)), height: 8).position(x: max(8, x(value)) / 2, y: 8)
             Rectangle().fill(Ink.text).frame(width: 1.5, height: 16).position(x: x(Taste.minimumQuality), y: 8)
-            Text("50, geraten").position(x: 32, y: 30)
-            Text("\(Int(Taste.minimumQuality * 100)), Vorschläge an").position(x: x(Taste.minimumQuality), y: 30)
+            Text(L("50, guessing")).lineLimit(1).frame(width: 170, alignment: .leading).position(x: 85, y: 30)
+            Text(L("\(Fmt.n(Int(Taste.minimumQuality * 100))), suggestions on")).position(x: x(Taste.minimumQuality), y: 30)
             Text("100").position(x: w - 11, y: 30)
         }.font(.note).foregroundStyle(Ink.muted).monospacedDigit().accessibilityHidden(true)
     }

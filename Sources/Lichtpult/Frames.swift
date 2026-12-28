@@ -104,9 +104,9 @@ struct LessMore: View {
     var width: CGFloat? = 110
     var body: some View {
         HStack(spacing: 8) {
-            Text("Weniger")
-            Slider(value: flipped ? Binding(get: { range.lowerBound + range.upperBound - value }, set: { value = range.lowerBound + range.upperBound - $0 }) : $value, in: range).frame(width: width).labelsHidden().accessibilityLabel("Weniger oder mehr Bilder")
-            Text("Mehr")
+            Text(L("Less"))
+            Slider(value: flipped ? Binding(get: { range.lowerBound + range.upperBound - value }, set: { value = range.lowerBound + range.upperBound - $0 }) : $value, in: range).frame(width: width).labelsHidden().accessibilityLabel(L("Fewer or more photos"))
+            Text(L("More"))
         }.font(.note).foregroundStyle(Ink.muted).frame(height: 22)
     }
 }
@@ -115,8 +115,8 @@ struct LessMore: View {
 struct PutAway: View {
     let count: Int; var role = PultButton.Role.plain; let act: () -> Void
     var body: some View {
-        if count == 0 { Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).foregroundStyle(Ink.keep).frame(height: 30).help("Fertig").accessibilityLabel("Fertig") }
-        else { Button(action: act) { Label("\(Fmt.n(count)) ablegen", systemImage: "tray.and.arrow.down").monospacedDigit() }.buttonStyle(PultButton(role: role)) }
+        if count == 0 { Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).foregroundStyle(Ink.keep).frame(height: 30).help(L("Done")).accessibilityLabel(L("Done")) }
+        else { Button(action: act) { Label(L("Put \(Fmt.n(count)) in tray"), systemImage: "tray.and.arrow.down").monospacedDigit() }.buttonStyle(PultButton(role: role)) }
     }
 }
 
@@ -128,7 +128,7 @@ struct BackButton: View {
         Button(action: act) {
             Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 32)
                 .background(hover ? Ink.sunken : Ink.pane, in: .circle).overlay { Circle().strokeBorder(Ink.line) }.contentShape(.circle)
-        }.buttonStyle(.plain).onHover { hover = $0 }.keyboardShortcut("[").help("Zurück (⌘[)").accessibilityLabel("Zurück")
+        }.buttonStyle(.plain).onHover { hover = $0 }.keyboardShortcut("[").help(L("Back (⌘[)")).accessibilityLabel(L("Back"))
     }
 }
 

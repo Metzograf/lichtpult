@@ -1,3 +1,4 @@
+import LichtpultKit
 import SwiftUI
 
 @main
@@ -13,20 +14,20 @@ struct LichtpultApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
         .commands {
-            CommandGroup(replacing: .appSettings) { Button("Einstellungen …") { model.loupeID = nil; model.section = .settings }.keyboardShortcut(",").disabled(model.phase != .ready) }
-            CommandGroup(replacing: .undoRedo) { Button("Markierung rückgängig") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo) }
+            CommandGroup(replacing: .appSettings) { Button(L("Settings …")) { model.loupeID = nil; model.section = .settings }.keyboardShortcut(",").disabled(model.phase != .ready) }
+            CommandGroup(replacing: .undoRedo) { Button(L("Undo Mark")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo) }
             CommandGroup(replacing: .newItem) {
-                Button("Ordner öffnen …") { model.chooseFolder() }.keyboardShortcut("o")
-                Button("Fotos-Mediathek öffnen") { Task { await model.openPhotos() } }
-                Button("Neue Bilder suchen") { model.scan(tell: true) }.keyboardShortcut("r").disabled(model.scanning || model.source == nil)
+                Button(L("Open Folder …")) { model.chooseFolder() }.keyboardShortcut("o")
+                Button(L("Open Photos library")) { Task { await model.openPhotos() } }
+                Button(L("Find New Photos")) { model.scan(tell: true) }.keyboardShortcut("r").disabled(model.scanning || model.source == nil)
             }
-            CommandMenu("Gehe zu") {
-                Button("Übersicht") { model.section = .overview }.keyboardShortcut("1")
-                Button("Strecken") { model.section = .series }.keyboardShortcut("2")
-                Button("Zweckfotos") { model.section = .purpose }.keyboardShortcut("4")
-                Button("Für dich") { model.section = .forYou }.keyboardShortcut("5")
-                Button("Suche") { model.section = .search }.keyboardShortcut("f")
-                Button("Ablage") { model.section = .tray }.keyboardShortcut("3")
+            CommandMenu(L("Go")) {
+                Button(L("Overview")) { model.section = .overview }.keyboardShortcut("1")
+                Button(L("Scenes")) { model.section = .series }.keyboardShortcut("2")
+                Button(L("Reminder photos")) { model.section = .purpose }.keyboardShortcut("4")
+                Button(L("For you")) { model.section = .forYou }.keyboardShortcut("5")
+                Button(L("Search")) { model.section = .search }.keyboardShortcut("f")
+                Button(L("Tray")) { model.section = .tray }.keyboardShortcut("3")
             }
         }
     }
@@ -76,7 +77,7 @@ struct Toast: View {
         if let n = model.notice {
             HStack(spacing: 14) {
                 Text(n).font(.row)
-                if model.canUndo, n.contains("Ablage") { Button("Rückgängig") { model.undo() }.buttonStyle(.plain).font(.rowStrong).foregroundStyle(Ink.accent) }
+                if model.canUndo, model.noticeUndoes { Button(L("Undo")) { model.undo() }.buttonStyle(.plain).font(.rowStrong).foregroundStyle(Ink.accent) }
             }
             .padding(.horizontal, 16).frame(height: 40)
             .background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
@@ -92,25 +93,25 @@ struct Welcome: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 0) {
             if model.phase == .denied {
-                Text("Lichtpult darf deine Fotos nicht lesen").font(.display)
-                Text("Erlaube in den Systemeinstellungen unter „Fotos“ den vollen Zugriff.")
+                Text(L("Lichtpult cannot read your photos")).font(.display)
+                Text(L("In System Settings, allow full access under “Photos”."))
                     .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
                 HStack {
-                    Button("Systemeinstellungen öffnen") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) }.buttonStyle(PultButton(role: .primary))
-                    Button("Mediathek öffnen") { Task { await model.openPhotos() } }.buttonStyle(PultButton())
+                    Button(L("Open System Settings")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) }.buttonStyle(PultButton(role: .primary))
+                    Button(L("Open library")) { Task { await model.openPhotos() } }.buttonStyle(PultButton())
                 }.padding(.top, 28)
             } else {
-                Text("Leg deine Fotos aufs Lichtpult").font(.display)
-                Text("Es findet, was wegkann. Du entscheidest.")
+                Text(L("Put your photos on the light table")).font(.display)
+                Text(L("It finds what can go. You decide."))
                     .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
                 HStack {
-                    Button("Fotos-Mediathek öffnen") { Task { await model.openPhotos() } }.buttonStyle(PultButton(role: .primary)).keyboardShortcut(.defaultAction)
-                    Button("Ordner wählen …") { model.chooseFolder() }.buttonStyle(PultButton())
+                    Button(L("Open Photos library")) { Task { await model.openPhotos() } }.buttonStyle(PultButton(role: .primary)).keyboardShortcut(.defaultAction)
+                    Button(L("Choose folder …")) { model.chooseFolder() }.buttonStyle(PultButton())
                 }.padding(.top, 28)
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Alles bleibt auf diesem Mac", systemImage: "lock")
-                    Label("Gelöscht wird nur, was du bestätigst", systemImage: "eye")
-                    Toggle("Fehlende Vorschauen aus iCloud laden", isOn: $model.network).toggleStyle(.checkbox).padding(.top, 6)
+                    Label(L("Everything stays on this Mac"), systemImage: "lock")
+                    Label(L("Only what you confirm is deleted"), systemImage: "eye")
+                    Toggle(L("Load missing previews from iCloud"), isOn: $model.network).toggleStyle(.checkbox).padding(.top, 6)
                 }.font(.row).foregroundStyle(Ink.muted).padding(.top, 36)
             }
         }

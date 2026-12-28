@@ -202,7 +202,7 @@ final class KitTests: XCTestCase {
         var v = VectorIndex(); let probe = noisy(1, &rng); v.set("fuell", noisy(3, &rng)); v.set("p", probe)
         XCTAssertEqual(t.values([item("p")], v)["p"]!, t.value(item("p"), probe), accuracy: 1e-4)
         let r = t.reasons(item("p"), probe); XCTAssertEqual(1 / (1 + exp(-r.reduce(Float(0)) { $0 + $1.push })), t.value(item("p"), probe), accuracy: 1e-4)      // Gründe ergeben genau den Wert
-        XCTAssertEqual(r.map(\.name).first, "Motiv"); XCTAssertGreaterThan(r[0].push, 0); XCTAssertTrue(t.reasons(item("p"), [1]).isEmpty)
+        XCTAssertEqual(r.map(\.name).first, "Subject"); XCTAssertGreaterThan(r[0].push, 0); XCTAssertTrue(t.reasons(item("p"), [1]).isEmpty)
         XCTAssertEqual(t.tested.count, 80); XCTAssertEqual(t.tested.filter(\.keep).count, 40)
         XCTAssertNil(Taste.train(Array(d.prefix(60)), background: []))                                   // zu wenig Behaltenes
         XCTAssertNil(Taste.train(Array(d.prefix(60)) + make(200, 2, true, "f").map { var x = $0; x.implied = true; return x }, background: []))   // Favoriten zählen nicht mit
@@ -214,7 +214,7 @@ final class KitTests: XCTestCase {
             let a = item("a\(g)") { $0.mean = 0.7; $0.blur = 0.35 }, b = item("b\(g)") { $0.mean = 0.3; $0.blur = 0.2 }
             return Preference(win: winBright ? a : b, lose: winBright ? b : a, weight: 1, group: "g\(g)") } }
         XCTAssertNil(PickRule.train(pairs(14, true)))
-        let r = PickRule.train(pairs(40, true))!; XCTAssertTrue(r.isBetter); XCTAssertTrue(r.changes.more.contains("heller"))
+        let r = PickRule.train(pairs(40, true))!; XCTAssertTrue(r.isBetter); XCTAssertTrue(r.changes.more.contains("brighter"))
         XCTAssertFalse(PickRule.train(pairs(40, false))!.isBetter)                                         // feste Bewertung stimmt schon
         let i = item("q", fav: false) { $0.blur = 0.3; $0.aesthetic = 0.4; $0.faces = 1; $0.faceQuality = 0.6 }; XCTAssertEqual(PickRule().quality(i), Judge.quality(i), accuracy: 1e-4)
         let two = [item("hell", 0) { $0.mean = 0.7; $0.blur = 0.35 }, item("scharf", 5) { $0.mean = 0.3; $0.blur = 0.2 }]; var v = VectorIndex(); for x in two { v.set(x.id, vec(1, 0)) }
@@ -252,5 +252,21 @@ final class KitTests: XCTestCase {
         func im(_ w: Int) -> LoadedImage { LoadedImage(image: CGContext(data: nil, width: w, height: w, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage(), inCloud: true) }
         var big = item("a"); big.width = 4000; big.height = 3000; var small = big; small.width = 300; small.height = 200
         XCTAssertTrue(im(360).isTooSmall(for: big)); XCTAssertFalse(im(1500).isTooSmall(for: big)); XCTAssertFalse(im(300).isTooSmall(for: small)); XCTAssertTrue(LoadedImage(image: nil, inCloud: true).isTooSmall(for: big))
+    }
+    /// Jeder Text ist in jede Sprache übersetzt und hat überall dieselben Platzhalter.
+    func testEveryTextIsTranslated() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appending(path: "Languages/Localizable.xcstrings"))) as! [String: Any]
+        func slots(_ s: String) -> [String] {
+            s.matches(of: #/%(?:(\d)\$)?(@|lld)/#).enumerated().map { "\($1.1.map(String.init) ?? String($0 + 1))\($1.2)" }.sorted()
+        }
+        for (key, entry) in json["strings"] as! [String: [String: Any]] where entry["shouldTranslate"] as? Bool != false {
+            let all = entry["localizations"] as! [String: [String: Any]]
+            for language in ["de", "es", "fr", "uk", "ru", "zh-Hans", "hi", "ja"] {
+                guard let l = all[language] else { XCTFail("\(language): \(key)"); continue }
+                let forms = ((l["variations"] as? [String: Any])?["plural"] as? [String: [String: Any]]).map { Array($0.values) } ?? [l]
+                for f in forms { XCTAssertEqual(slots((f["stringUnit"] as! [String: String])["value"]!), slots(key), "\(language): \(key)") }
+            }
+        }
     }
 }
