@@ -1,5 +1,5 @@
 {
-  "fill" : { "solid" : "srgb:0.47,0.73,0.92,1.00000" },
+  "fill" : { "solid" : "srgb:0.035,0.04,0.16,1.00000" },
   "groups" : [ {
     "layers" : [ { "glass" : false, "image-name" : "Zeichnung.png", "name" : "Zeichnung" } ],
     "shadow" : { "kind" : "none", "opacity" : 0 },
