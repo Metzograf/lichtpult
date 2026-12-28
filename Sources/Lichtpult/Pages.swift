@@ -307,37 +307,100 @@ struct SearchView: View {
 struct TrayView: View {
     @Environment(AppModel.self) private var model
     @State private var only = false
+    @State private var bursts = false
     var body: some View {
-        let odd = model.suspects, some = only && !odd.isEmpty, ids = some ? odd : model.out
+        let odd = model.suspects, some = only && !odd.isEmpty, held = model.heldBack, skip = Set(held)
+        let free = model.out.filter { !skip.contains($0) }, inBursts = !some && !held.isEmpty && (bursts || free.isEmpty)
+        let ids = some ? odd : inBursts ? held : free
         VStack(spacing: 0) {
-            PageHead(title: "Ablage", note: model.out.isEmpty ? "Hier sammelst du, was wegkann." : "\(Fmt.pictures(model.out.count)), \(Fmt.bytes(model.outBytes)). Noch ist davon nichts gelöscht.") {
+            PageHead(title: "Ablage", note: note(free, held)) {
                 if !ids.isEmpty {
-                    Button(some ? "Diese \(Fmt.n(ids.count)) zurücklegen" : "Alle zurücklegen") { model.release(ids) }.buttonStyle(PultButton())
-                    if !some { Button("Löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger)) }
+                    Button(some || !held.isEmpty ? "Diese \(Fmt.n(ids.count)) zurücklegen" : "Alle zurücklegen") { model.release(ids) }.buttonStyle(PultButton())
+                    if !some, !free.isEmpty { Button("\(Fmt.n(free.count)) löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger)) }
                 }
             }
             if !odd.isEmpty {
-                HStack(spacing: 14) {
-                    Image(systemName: "exclamationmark.circle").font(.system(size: 16)).foregroundStyle(Ink.accent)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(odd.count == 1 ? "1 Bild kurz prüfen" : "\(Fmt.n(odd.count)) Bilder kurz prüfen").font(.rowStrong)
-                        Text("Bisher landete ein Bild auch dann hier, wenn du es nur vergrößern wolltest. Diese Bilder wurden einzeln markiert.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 12)
+                band("exclamationmark.circle", odd.count == 1 ? "1 Bild kurz prüfen" : "\(Fmt.n(odd.count)) Bilder kurz prüfen",
+                     "Bisher landete ein Bild auch dann hier, wenn du es nur vergrößern wolltest. Diese Bilder wurden einzeln markiert.") {
                     Button(some ? "Ganze Ablage zeigen" : "Nur diese zeigen") { only.toggle() }.buttonStyle(PultButton())
                     Button("Passt so") { model.confirmSuspects(); only = false }.buttonStyle(PultButton())
                 }
-                .padding(14).background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
-                .padding(.horizontal, 32).padding(.bottom, 16)
             }
-            if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Fahr mit der Maus über ein Bild und klick auf das Kreuz, oder drück X. Dann liegt es hier.") }
+            if !held.isEmpty, !some {
+                band("square.stack.3d.down.right", held.count == 1 ? "1 Serienbild lässt sich noch nicht löschen" : "\(Fmt.n(held.count)) Serienbilder lassen sich noch nicht löschen",
+                     "Eine Serienaufnahme lässt sich von hier nur im Ganzen löschen, sonst könnten behaltene Bilder mit verschwinden. Bei diesen Serien liegt erst ein Teil in der Ablage.") {
+                    if !free.isEmpty { Button(inBursts ? "Ganze Ablage zeigen" : "Serien zeigen") { bursts.toggle() }.buttonStyle(PultButton()) }
+                }
+            }
+            if inBursts {
+                ScrollView { LazyVStack(alignment: .leading, spacing: 0) { ForEach(model.heldBursts) { BurstRow(burst: $0) } }.padding(.bottom, 40) }
+            } else if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Fahr mit der Maus über ein Bild und klick auf das Kreuz, oder drück X. Dann liegt es hier.") }
             else { ContactSheet(ids: ids, inTray: true) }
             if let since = model.deleted.since {
-                Text("Seit \(Fmt.day(since)) gelöscht: \(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte"), \(Fmt.bytes(model.deleted.bytes))")
-                    .font(.note).foregroundStyle(Ink.muted).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 32).padding(.vertical, 12)
-                    .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Seit \(Fmt.day(since)) gelöscht: \(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte"), \(Fmt.bytes(model.deleted.bytes))").monospacedDigit()
+                        if model.source?.isPhotosLibrary == true { Text("Platz in iCloud wird erst frei, wenn du in der Fotos-App auch „Zuletzt gelöscht“ leerst. Sonst passiert das nach bis zu 30 Tagen von selbst.") }
+                    }.font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 12)
+                    if model.source?.isPhotosLibrary == true { Button("Fotos öffnen") { openPhotos() }.buttonStyle(PultButton()) }
+                }
+                .padding(.horizontal, 32).padding(.vertical, 12)
+                .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
             }
         }
+    }
+    private func note(_ free: [String], _ held: [String]) -> String {
+        if free.isEmpty, held.isEmpty { return "Hier sammelst du, was wegkann." }
+        if free.isEmpty { return "\(Fmt.pictures(held.count)), \(Fmt.bytes(model.bytes(held)))." }
+        return "\(Fmt.pictures(free.count)) zum Löschen bereit, \(Fmt.bytes(model.bytes(free))). Noch ist davon nichts gelöscht."
+    }
+    private func band(_ icon: String, _ title: String, _ text: String, @ViewBuilder _ buttons: () -> some View) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Ink.accent)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.rowStrong)
+                Text(text).font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            buttons()
+        }
+        .padding(14).background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
+        .padding(.horizontal, 32).padding(.bottom, 16)
+    }
+}
+
+@MainActor private func openPhotos() {
+    if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
+}
+
+/// Eine Serienaufnahme, die erst zum Teil in der Ablage liegt. Sie wird löschbar, sobald auch der Rest dort ist.
+private struct BurstRow: View {
+    @Environment(AppModel.self) private var model
+    let burst: AppModel.Burst
+    var body: some View {
+        let rest = burst.ids.filter { !model.isOut($0) }
+        let free = rest.filter { model.marks[$0] != .keep && model.byID[$0]?.favorite != true }, kept = rest.count - free.count
+        let first = model.byID[burst.ids[0]]?.created
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(first.map { "\(Fmt.day($0)), \(Fmt.time($0))" } ?? "Ohne Datum").font(.system(size: 14, weight: .semibold))
+                Text("\(Fmt.n(burst.ids.count - rest.count)) von \(Fmt.pictures(burst.ids.count)) in der Ablage" + (kept > 0 ? ", \(Fmt.n(kept)) behalten oder Favorit" : "")).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Spacer()
+                Button("Zurücklegen") { model.release(burst.ids) }.buttonStyle(PultButton())
+                if !free.isEmpty { Button(free.count == 1 ? "Übriges auch ablegen" : "Übrige \(Fmt.n(free.count)) auch ablegen") { model.putOut(free) }.buttonStyle(PultButton()).monospacedDigit() }
+            }
+            if kept > 0 {
+                Text("Willst du einzelne Bilder behalten, öffne die Serie in der Fotos-App und nimm dort „Auswahl treffen“.").font(.note).foregroundStyle(Ink.muted)
+            }
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 12) {
+                    ForEach(burst.ids.sorted { !model.isOut($0) && model.isOut($1) }, id: \.self) { Frame(id: $0, list: burst.ids).frame(width: 150, height: 150) }
+                }.padding(.horizontal, 32).padding(.vertical, 6)
+            }.frame(height: 176).padding(.horizontal, -32)
+        }
+        .padding(.horizontal, 32).padding(.vertical, 18)
+        .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1).padding(.horizontal, 32) }
     }
 }
 
@@ -360,7 +423,7 @@ struct ConfirmDelete: View {
                 } else { Text("Die Dateien wandern in den Papierkorb dieses Macs.") }
                 Text("Zusammen \(Fmt.bytes(model.bytes(ids))).")
                 if videos > 0 { warn("Darunter \(videos == 1 ? "ist 1 Video" : "sind \(Fmt.n(videos)) Videos").") }
-                if held > 0 { Text("\(Fmt.pictures(held)) aus Serienaufnahmen \(held == 1 ? "bleibt" : "bleiben") in der Ablage, weil andere Bilder derselben Serie behalten werden. Die Auswahl triffst du dafür in der Fotos-App.") }
+                if held > 0 { Text("\(Fmt.n(held)) \(held == 1 ? "Serienbild bleibt" : "Serienbilder bleiben") in der Ablage, weil die \(held == 1 ? "Serie" : "Serien") erst zum Teil dort \(held == 1 ? "liegt" : "liegen").") }
                 let odd = model.suspects.count { chosen.contains($0) }
                 if odd > 0 { warn("\(Fmt.pictures(odd)) davon \(odd == 1 ? "liegt" : "liegen") vielleicht nur hier, weil du \(odd == 1 ? "es" : "sie") vergrößert hast. Sieh in der Ablage nach.") }
                 if favorites > 0 { warn("Darunter \(favorites == 1 ? "ist 1 Favorit" : "sind \(Fmt.n(favorites)) Favoriten").") }

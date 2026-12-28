@@ -79,7 +79,7 @@ final class KitTests: XCTestCase {
         func list() async throws -> [Item] { items }
         func bytes(of id: String) -> Int64 { 1 }
         func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage { .init(image: nil, inCloud: true) }
-        func moveToTrash(_ ids: [String]) async throws { XCTFail("Ein Scan darf nie löschen") }
+        func moveToTrash(_ ids: [String]) async throws -> Set<String> { XCTFail("Ein Scan darf nie löschen"); return [] }
         func favorites(among ids: [String]) -> Set<String> { [] }
         func replaced(among items: [Item]) -> [String] { [] }
     }

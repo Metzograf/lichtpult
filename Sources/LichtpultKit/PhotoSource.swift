@@ -22,7 +22,8 @@ public protocol PhotoSource: Sendable {
     func bytes(of id: String) -> Int64
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
     /// Der einzige Weg, auf dem Lichtpult Bilder entfernt. Wird nur vom Bestätigungsdialog aufgerufen.
-    func moveToTrash(_ ids: [String]) async throws
+    /// Meldet, welche Bilder danach wirklich weg sind. Nur die darf die App vergessen.
+    func moveToTrash(_ ids: [String]) async throws -> Set<String>
     /// Bilder, die unter derselben Kennung inzwischen ein anderer Inhalt sind als beim Scan
     func replaced(among items: [Item]) -> [String]
     /// Aktueller Stand, nicht der vom letzten Scan
@@ -135,13 +136,22 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     /// Die Kennung gehört in der Mediathek fest zu einem Bild.
     public func replaced(among items: [Item]) -> [String] { [] }
 
-    public func moveToTrash(_ ids: [String]) async throws {
+    public func moveToTrash(_ ids: [String]) async throws -> Set<String> {
         let found = fetch(ids)
         guard found.count == ids.count else {
             throw TrashError(errorDescription: "\(ids.count - found.count) Bilder sind nicht mehr in der Mediathek. Es wurde nichts gelöscht. Prüfe die Mediathek neu und versuch es noch einmal.")
         }
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(found) }
-        lock.withLock { for id in ids { assets[id] = nil } }
+        // „Erfolg“ heißt bei Serienaufnahmen nicht, dass jedes Bild weg ist. Deshalb nachsehen.
+        var left = Set<String>()
+        for wait in [0, 1, 2] {
+            try? await Task.sleep(for: .seconds(wait)); left = []
+            fetch(ids).enumerateObjects { a, _, _ in left.insert(a.localIdentifier) }
+            if left.isEmpty { break }
+        }
+        let gone = Set(ids).subtracting(left)
+        lock.withLock { for id in gone { assets[id] = nil } }
+        return gone
     }
 }
 
@@ -200,8 +210,9 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         }.map(\.id)
     }
 
-    public func moveToTrash(_ ids: [String]) async throws {
+    public func moveToTrash(_ ids: [String]) async throws -> Set<String> {
         _ = try await NSWorkspace.shared.recycle(ids.map { URL(fileURLWithPath: $0) })
+        return Set(ids.filter { !FileManager.default.fileExists(atPath: $0) })
     }
     public func favorites(among ids: [String]) -> Set<String> { [] }
 }

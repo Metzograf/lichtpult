@@ -356,6 +356,7 @@ final class AppModel {
     }
     #if PRUEFSTAND
     func suspectsUntil(_ d: Date) { oldSingles = (try? store?.singleOuts(before: d)) ?? [] }
+    func fakeBurst(_ ids: [String]?) { for i in items where ids?.contains(i.id) ?? (i.burst == "prüfstand") { var x = i; x.burst = ids == nil ? nil : "prüfstand"; byID[i.id] = x }; items = Array(byID.values) }
     func swap(source s: any PhotoSource) { source = s }
     var sourceNow: (any PhotoSource)? { source }
     func set(release id: String, in g: PhotoGroup) { if canRelease(id, in: g) { toggleKeep(id, in: g) } }
@@ -370,8 +371,16 @@ final class AppModel {
 
     // MARK: Löschen (einziger Aufrufer ist der Bestätigungsdialog)
 
-    /// Von einer Serienaufnahme (Burst) wird nur gelöscht, wenn alle ihre Bilder in der Ablage liegen: Ob macOS
-    /// beim Löschen des Hauptbilds die übrigen mitnimmt, ist nicht dokumentiert.
+    struct Burst: Identifiable { let id: String; let ids: [String] }
+    /// Serienaufnahmen, die nur zum Teil in der Ablage liegen
+    var heldBursts: [Burst] {
+        let keys = Set(heldBack.compactMap { byID[$0]?.burst }); guard !keys.isEmpty else { return [] }
+        return Dictionary(grouping: items.filter { $0.burst.map(keys.contains) ?? false }, by: { $0.burst! })
+            .map { k, v in Burst(id: k, ids: v.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }.map(\.id)) }
+            .sorted { (byID[$0.ids[0]]?.created ?? .distantPast) > (byID[$1.ids[0]]?.created ?? .distantPast) }
+    }
+    /// Von einer Serienaufnahme (Burst) wird nur gelöscht, wenn alle ihre Bilder in der Ablage liegen. Laut
+    /// rdar://18470284 nimmt das Löschen des Hauptbilds die ganze Serie mit, auch behaltene Bilder.
     var heldBack: [String] {
         let bursts = Set(out.compactMap { byID[$0]?.burst })
         guard !bursts.isEmpty else { return [] }
@@ -401,14 +410,14 @@ final class AppModel {
             notice = "Nichts gelöscht, einige Dateien haben sich geändert. Sieh die Ablage noch einmal durch."
             deleting = false; confirming = false; scan(); return
         }
-        let size = bytes(ids)
         do {
-            try await source.moveToTrash(ids)
-            do { try store.forget(ids) } catch { scanError = error.localizedDescription }
-            do { try store.logDeletion(count: ids.count, bytes: size); deleted = try store.deleted() } catch { scanError = error.localizedDescription }
+            let done = try await source.moveToTrash(ids), gone = ids.filter(done.contains), size = bytes(gone), stuck = ids.count - gone.count
+            do { try store.forget(gone) } catch { scanError = error.localizedDescription }
+            do { if !gone.isEmpty { try store.logDeletion(count: gone.count, bytes: size) }; deleted = try store.deleted() } catch { scanError = error.localizedDescription }
             undoStack = []; undoDecisions = []
-            dropped(ids)
-            notice = "\(Fmt.pictures(ids.count)) gelöscht, \(Fmt.bytes(size))"
+            dropped(gone)
+            notice = (gone.isEmpty ? "Nichts gelöscht" : "\(Fmt.pictures(gone.count)) gelöscht, \(Fmt.bytes(size))")
+                + (stuck == 0 ? "" : ". \(Fmt.pictures(stuck)) hat macOS nicht gelöscht, \(stuck == 1 ? "es bleibt" : "sie bleiben") hier")
         } catch {
             let e = error as NSError
             // Im Systemdialog „Nicht erlauben“ gewählt: kein Fehler, alles bleibt in der Ablage.

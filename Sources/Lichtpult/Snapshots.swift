@@ -129,6 +129,18 @@ enum Snapshots {
             m.show(a[0], in: a); m.showAlike([a[0]], title: "B"); await shot("hell-18-mehr-davon"); m.goBack(); print("ZURÜCK 1:", m.section == .alike, m.alike.title == "A", m.alike.ids == a, m.loupeID == a[0]); m.loupeID = nil
             m.goBack(); print("ZURÜCK 2:", m.section == .purpose, m.purposeOnly == o.motif); try? await Task.sleep(for: .seconds(1)); m.purposeOnly = nil
             // iCloud: ein Bild, von dem hier nur eine kleine Vorschau liegt
+            // Serienaufnahme, die nur zum Teil in der Ablage liegt
+            do {
+                let b = Array(ids[4...8]); m.clearTray(); for id in m.marks.keys { m.keep(id) }; m.fakeBurst(b); m.putOut([b[0], b[1], b[2], ids[0]]); m.section = .tray
+                print("SERIE zurückgehalten:", m.heldBack.count, "Serien:", m.heldBursts.map(\.ids.count)); await shot("hell-22-serie-band")
+                m.toggle(ids[0]); m.keep(b[4]); await shot("hell-23-serien"); NSApp.appearance = NSAppearance(named: .darkAqua); await shot("dunkel-23-serien"); NSApp.appearance = NSAppearance(named: .aqua)
+                m.putOut([b[3], b[4]]); print("SERIE Behaltenes bleibt:", m.marks[b[4]] == .keep, "noch zurück:", m.heldBack.count)
+                m.keep(b[4]); m.putOut([b[4]]); print("SERIE ganz:", m.heldBack.count, "Ablage:", m.out.count)
+                let base = m.sourceNow!; m.swap(source: CloudFake(base)); let n = m.items.count, had = m.deleted.count
+                await m.deleteConfirmed(b); while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
+                print("NACHSEHEN:", m.notice ?? "-", "Bestand", n, "->", m.items.count, "Ablage:", m.out.count, "Bilanz +", m.deleted.count - had, "Dateien da:", b.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+                m.swap(source: base); m.fakeBurst(nil); m.clearTray(); m.notice = nil
+            }
             let real = m.sourceNow!, cloud = CloudFake(real); m.swap(source: cloud); let c = m.items.first { $0.width >= 700 && $0.kind == .photo && m.marks[$0.id] == nil }!.id
             m.show(c, in: [c]); try? await Task.sleep(for: .seconds(0.7)); await shot("hell-19-wolke-laedt"); try? await Task.sleep(for: .seconds(2.5)); await shot("hell-20-wolke-da")
             print("ICLOUD: Abrufe mit Netz", cloud.loaded, "Markierung:", m.marks[c] == nil); m.loupeID = nil
@@ -189,7 +201,8 @@ final class CloudFake: PhotoSource, @unchecked Sendable {
         loaded += 1; try? await Task.sleep(for: .seconds(2.5))
         return offline ? LoadedImage(image: nil, inCloud: true) : await base.image(id, edge: edge, network: true)
     }
-    func moveToTrash(_ ids: [String]) async throws { throw CancellationError() }
+    /// Behauptet Erfolg, lässt aber die Hälfte stehen. Es wird nichts angefasst.
+    func moveToTrash(_ ids: [String]) async throws -> Set<String> { Set(ids.prefix(ids.count / 2)) }
     func replaced(among items: [Item]) -> [String] { base.replaced(among: items) }
     func favorites(among ids: [String]) -> Set<String> { base.favorites(among: ids) }
 }
