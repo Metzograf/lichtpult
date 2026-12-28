@@ -93,7 +93,7 @@ struct Welcome: View {
         VStack(alignment: .leading, spacing: 0) {
             if model.phase == .denied {
                 Text("Lichtpult darf deine Fotos nicht lesen").font(.display)
-                Text("Schalte in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Fotos“ für Lichtpult den vollen Zugriff ein. Danach öffnest du die Mediathek hier noch einmal.")
+                Text("Erlaube in den Systemeinstellungen unter „Fotos“ den vollen Zugriff.")
                     .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
                 HStack {
                     Button("Systemeinstellungen öffnen") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) }.buttonStyle(PultButton(role: .primary))
@@ -101,15 +101,15 @@ struct Welcome: View {
                 }.padding(.top, 28)
             } else {
                 Text("Leg deine Fotos aufs Lichtpult").font(.display)
-                Text("Lichtpult sieht jedes Bild einmal an, findet verwackelte und schwarze Aufnahmen und legt ähnliche Bilder nebeneinander. Du entscheidest, was wegkommt.")
+                Text("Es findet, was wegkann. Du entscheidest.")
                     .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
                 HStack {
                     Button("Fotos-Mediathek öffnen") { Task { await model.openPhotos() } }.buttonStyle(PultButton(role: .primary)).keyboardShortcut(.defaultAction)
                     Button("Ordner wählen …") { model.chooseFolder() }.buttonStyle(PultButton())
                 }.padding(.top, 28)
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Die Auswertung läuft auf diesem Mac. Kein Bild wird hochgeladen.", systemImage: "lock")
-                    Label("Der Scan liest nur. Gelöscht wird erst, wenn du es bestätigst.", systemImage: "eye")
+                    Label("Alles bleibt auf diesem Mac", systemImage: "lock")
+                    Label("Gelöscht wird nur, was du bestätigst", systemImage: "eye")
                     Toggle("Fehlende Vorschauen aus iCloud laden", isOn: $model.network).toggleStyle(.checkbox).padding(.top, 6)
                 }.font(.row).foregroundStyle(Ink.muted).padding(.top, 36)
             }

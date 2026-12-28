@@ -29,10 +29,10 @@ struct LoupeView: View {
                 .overlay(alignment: .bottom) {
                     if item.kind == .video { Text("Standbild aus dem Video").font(.note).foregroundStyle(Ink.muted).padding(12) }
                     else if cloud == .loading {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Schärfere Fassung kommt aus iCloud") }.font(.note).padding(.horizontal, 13).frame(height: 32)
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Wird schärfer") }.font(.note).padding(.horizontal, 13).frame(height: 32)
                             .background(Ink.pane, in: .capsule).overlay { Capsule().strokeBorder(Ink.line) }.padding(12)
                     } else if cloud == .failed {
-                        Button("iCloud nicht erreichbar, noch einmal versuchen") { retry += 1 }.buttonStyle(PultButton()).padding(12)
+                        Button("iCloud noch einmal versuchen") { retry += 1 }.buttonStyle(PultButton()).padding(12)
                     }
                 }
                 Rectangle().fill(Ink.line).frame(width: 1)
@@ -86,7 +86,7 @@ struct LoupeView: View {
                 VerdictPicker(verdict: verdict, keep: { model.keep(item.id) }, out: { model.toggle(item.id) }).padding(.top, 20)
 
                 if let f = model.judge.finding(for: item) {
-                    VStack(alignment: .leading, spacing: 4) { Text(f.title).font(.rowStrong); Text(f.hint).font(.row).foregroundStyle(Ink.muted).lineSpacing(2) }.padding(.top, 24)
+                    HStack(spacing: 4) { Label(f.title, systemImage: f.icon).font(.rowStrong); InfoDot(f.hint) }.padding(.top, 22)
                 }
                 if let m = item.metrics, item.kind == .photo {
                     VStack(spacing: 13) {
@@ -96,10 +96,10 @@ struct LoupeView: View {
                         if let v = model.tasteValues[item.id] { meter(v > 0.6 ? "Für dich eher weg" : v < 0.4 ? "Für dich eher behalten" : "Für dich unentschieden", Double(v), nil) }
                         if m.faces > 0 { meter(m.faces == 1 ? "Gesicht" : "\(m.faces) Gesichter", Double(m.faceQuality), nil) }
                     }.padding(.top, 24)
-                    if m.analyzedPixels < 300 { Text("Es lag nur eine Minivorschau vor. Die Schärfe wurde deshalb nicht bewertet.").font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }
+                    if m.analyzedPixels < 300 { HStack(spacing: 4) { Text("Schärfe nicht bewertet"); InfoDot("Beim Scan lag nur eine sehr kleine Vorschau auf dem Mac.") }.font(.note).foregroundStyle(Ink.muted).padding(.top, 10) }
                 }
                 if let p = model.purpose.motif[item.id].flatMap(Motif.named) {
-                    VStack(alignment: .leading, spacing: 4) { Text("Zweckfoto: \(p.title)").font(.rowStrong); Text("Wahrscheinlich nur zum Merken aufgenommen.").font(.row).foregroundStyle(Ink.muted) }.padding(.top, 24)
+                    Label(p.title, systemImage: "pin").font(.rowStrong).help("Zweckfoto").padding(.top, 24)
                 }
                 if !similar.isEmpty {
                     HStack { Text("Ähnliche Bilder").font(.rowStrong); Spacer(); Button("Alle zeigen") { model.showAlike([item.id], title: "Bild vom \(Fmt.day(item.created))") }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }.padding(.top, 28).padding(.bottom, 10)

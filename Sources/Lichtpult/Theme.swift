@@ -29,7 +29,6 @@ enum Fmt {
     static func bytes(_ b: Int64) -> String { b.formatted(.byteCount(style: .file)) }
     static func n(_ i: Int) -> String { i.formatted() }
     static func pictures(_ i: Int) -> String { i == 1 ? "1 Bild" : "\(n(i)) Bilder" }
-    static func all(_ i: Int) -> String { i == 1 ? "In die Ablage" : "Alle \(n(i)) in die Ablage" }
     static let de = Locale(identifier: "de_DE")
     static func day(_ d: Date?) -> String { d?.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year().locale(de)) ?? "Ohne Datum" }
     static func time(_ d: Date?) -> String { d?.formatted(.dateTime.hour().minute().locale(de)) ?? "" }

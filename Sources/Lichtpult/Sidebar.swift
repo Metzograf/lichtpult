@@ -75,14 +75,14 @@ struct ScanStatus: View {
                 if let r = p.remaining { Text("Noch \(Fmt.span(r))").foregroundStyle(Ink.muted) }
             } else {
                 HStack {
-                    Text(model.scanError == nil ? "\(Fmt.n(model.items.count)) Objekte gescannt" : "Scan abgebrochen").monospacedDigit()
+                    Text(model.scanError == nil ? "\(Fmt.n(model.items.count)) Objekte" : "Scan abgebrochen").monospacedDigit()
                     Spacer()
                     Button(p.done < p.total ? "Fortsetzen" : "Neu prüfen") { model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
                 }
                 if let e = model.scanError { Text(e).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
                 let missing = model.source?.isPhotosLibrary == true ? model.items.count { $0.needsBetterPreview } : 0
                 if missing > 0 {
-                    Button("\(Fmt.n(missing)) ohne brauchbare Vorschau, aus iCloud laden") { model.network = true; model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
+                    Button("\(Fmt.n(missing)) aus iCloud nachladen") { model.network = true; model.scan() }.buttonStyle(.plain).foregroundStyle(Ink.accent)
                 }
             }
         }
@@ -100,7 +100,7 @@ private struct TrayRow: View {
                 Image(systemName: n == 0 ? "tray" : "tray.full").font(.system(size: 15)).foregroundStyle(n == 0 ? Ink.muted : Ink.grease)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Ablage").font(.rowStrong)
-                    Text(n == 0 ? "Noch nichts aussortiert" : "\(Fmt.pictures(n)), \(Fmt.bytes(model.outBytes))").font(.note).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText())
+                    Text(n == 0 ? "Leer" : "\(Fmt.pictures(n)), \(Fmt.bytes(model.outBytes))").font(.note).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText())
                     if model.deleted.count > 0 { Text("Bisher \(Fmt.bytes(model.deleted.bytes)) gelöscht").font(.system(size: 11)).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText()).padding(.top, 2) }
                 }
                 Spacer()

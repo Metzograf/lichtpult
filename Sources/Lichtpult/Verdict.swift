@@ -111,8 +111,6 @@ struct VerdictPicker: View {
                 half("Weg", "xmark", "X", verdict == .out, Ink.grease, out)
             }
             .padding(4).background(Ink.sunken, in: .rect(cornerRadius: 11))
-            Text(verdict == .out ? "Liegt in der Ablage. Gelöscht wird erst dort." : verdict == .keep ? "Bleibt. Sammelaktionen überspringen es." : "Noch nicht entschieden.")
-                .font(.note).foregroundStyle(Ink.muted)
         }.animation(calm ? nil : .snappy(duration: 0.2), value: verdict)
     }
     private func half(_ t: String, _ icon: String, _ key: String, _ on: Bool, _ c: Color, _ act: @escaping () -> Void) -> some View {

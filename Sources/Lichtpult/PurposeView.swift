@@ -14,18 +14,16 @@ struct PurposeView: View {
         @Bindable var model = model
         let only = model.purposeOnly
         let all = model.purpose.occasions, shown = only.map { o in all.filter { $0.motif == o } } ?? all
-        let ids = shown.flatMap(\.ids), open = ids.filter { !model.isOut($0) && model.marks[$0] != .keep }
+        let ids = shown.flatMap(\.ids), open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: "Zweckfotos", note: "Bilder, die wahrscheinlich nur eine Notiz waren. Favoriten und Bilder mit Gesichtern stehen hier nie.\n\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))" + (model.purpose.held.isEmpty ? "" : ". \(Fmt.n(model.purpose.held.count)) weitere sind noch zu neu, falls du sie als Nachweis brauchst.")) {
-                HStack(spacing: 8) {
-                    Text("Nur klare Fälle"); Slider(value: $model.purposeOptions.strictness, in: 0...1).frame(width: 110).labelsHidden().accessibilityLabel("Strenge"); Text("Auch Grenzfälle")
-                }.font(.note).foregroundStyle(Ink.muted)
-                if let only, let m = Motif.named(only), !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty).help("Legt alle Vorschläge zu „\(m.title)“ in die Ablage") }
+            PageHead(title: "Zweckfotos", note: "\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", info: "Bilder, die wahrscheinlich nur eine Notiz waren. Favoriten und Bilder mit Gesichtern stehen hier nie." + (model.purpose.held.isEmpty ? "" : " \(Fmt.n(model.purpose.held.count)) weitere sind noch neu und könnten als Nachweis dienen. Sie erscheinen später.")) {
+                LessMore(value: $model.purposeOptions.strictness, range: 0...1)
+                if only != nil, !ids.isEmpty { PutAway(count: open.count) { model.putOut(open) } }
             }
             if model.siglip == nil && all.isEmpty {
-                Empty(title: "Dafür fehlt das Modell", text: "Zweckfotos erkennt Lichtpult mit demselben Modell wie die Suche. Du richtest es in den Einstellungen ein.")
+                NeedsModel()
             } else if all.isEmpty {
-                Empty(title: model.purposeReady ? "Nichts gefunden" : "Bilder werden zugeordnet", text: model.purposeReady ? "Kein Bild passt eindeutig zu einem der eingeschalteten Motive." : "Das dauert nur ein paar Sekunden.")
+                Empty(title: model.purposeReady ? "Nichts gefunden" : "Bilder werden zugeordnet")
             } else {
                 chips(all)
                 ScrollViewReader { proxy in
@@ -75,14 +73,14 @@ private struct OccasionRow: View {
     let occasion: Occasion
     var body: some View {
         let items = occasion.ids.compactMap { model.byID[$0] }, motif = Motif.named(occasion.motif)
-        let open = items.filter { !model.isOut($0.id) && model.marks[$0.id] != .keep }
+        let open = model.undecided(items.map(\.id))
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(motif?.title ?? "").font(.system(size: 14, weight: .semibold))
-                Text("\(when(items)), \(Fmt.pictures(items.count)), \(Fmt.bytes(model.bytes(occasion.ids)))").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Text("\(when(items)), \(Fmt.pictures(items.count))").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
                 Button("Mehr davon") { model.purposeAnchor = occasion.id; model.showAlike(occasion.ids, title: motif?.title ?? "") }.buttonStyle(PultButton()).help("Sucht in der ganzen Mediathek nach ähnlichen Bildern")
-                Button(open.isEmpty ? "Erledigt" : open.count == 1 ? "In die Ablage" : "Alle \(open.count) in die Ablage") { model.putOut(open.map(\.id)) }.buttonStyle(PultButton()).monospacedDigit().disabled(open.isEmpty)
+                PutAway(count: open.count) { model.putOut(open) }
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
@@ -109,17 +107,24 @@ struct AlikeView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var model = model
-        let ids = model.alike.ids, open = ids.filter { !model.isOut($0) && model.marks[$0] != .keep }
+        let ids = model.alike.ids, open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: "Mehr davon", note: "Ähnlich wie „\(model.alike.title)“, die ähnlichsten zuerst. Favoriten\(model.alike.faces ? "" : ", Bilder mit Gesichtern") und Neues, das noch als Nachweis dienen könnte, fehlen hier.\n\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", back: { model.goBack() }) {
-                HStack(spacing: 8) {
-                    Text("Sehr ähnlich"); Slider(value: $model.alikeReach, in: 0...1).frame(width: 110).labelsHidden().accessibilityLabel("Ähnlichkeit"); Text("Weiter gefasst")
-                }.font(.note).foregroundStyle(Ink.muted)
-                if !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
+            PageHead(title: "Mehr davon", note: "\(model.alike.title), \(Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", info: "Die ähnlichsten zuerst. Favoriten\(model.alike.faces ? "" : ", Bilder mit Gesichtern") und Neues, das noch als Nachweis dienen könnte, fehlen hier.", back: { model.goBack() }) {
+                LessMore(value: $model.alikeReach, range: 0...1)
+                if !ids.isEmpty { PutAway(count: open.count) { model.putOut(open) } }
             }
-            if ids.isEmpty { Empty(title: "Sonst nichts Ähnliches", text: "Schieb den Regler nach rechts, um weiter zu suchen.") }
+            if ids.isEmpty { Empty(title: "Sonst nichts Ähnliches", text: "Schieb den Regler auf „Mehr“.") }
             else { ContactSheet(ids: ids, caption: { i in i.created.map { $0.formatted(.dateTime.month(.abbreviated).year().locale(Fmt.de)) } }) }
         }
+    }
+}
+
+/// Steht überall dort, wo ohne Modell nichts zu sehen ist, und führt direkt dorthin.
+struct NeedsModel: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) { Text("Dafür fehlt das Modell").font(.system(size: 15, weight: .semibold)); Button("Modell einrichten") { model.section = .settings }.buttonStyle(PultButton(role: .primary)) }
+            .padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

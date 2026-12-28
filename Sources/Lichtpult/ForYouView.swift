@@ -6,28 +6,26 @@ struct ForYouView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         @Bindable var model = model
-        let ready = model.taste?.isUseful == true, ids = model.forYou, open = ids.filter { model.marks[$0] == nil }
+        let ready = model.taste?.isUseful == true, ids = model.forYou, open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: "Für dich", note: ready
-                     ? "Bilder, die du nach deinen bisherigen Entscheidungen wahrscheinlich nicht brauchst, die sichersten zuerst. Favoriten und Neues fehlen hier.\n\(Fmt.pictures(ids.count))\(ids.count == 500 ? " (die ersten)" : ""), \(Fmt.bytes(model.bytes(ids)))"
-                     : "Lichtpult lernt hier, was du behältst und was wegkann.") {
+            PageHead(title: "Für dich", note: ready ? "\(Fmt.pictures(ids.count))\(ids.count == 500 ? " (die ersten)" : ""), \(Fmt.bytes(model.bytes(ids)))" : "") {
                 Button { model.explaining = true } label: { Image(systemName: "info.circle") }.buttonStyle(PultButton()).help("So lernt Lichtpult").accessibilityLabel("So lernt Lichtpult")
                 if ready {
                     Toggle("Mit Gesichtern", isOn: $model.forYouFaces).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
-                    HStack(spacing: 8) { Text("Mehr zeigen"); Slider(value: $model.forYouLimit, in: 0.55...0.95).frame(width: 90).labelsHidden().accessibilityLabel("Sicherheit"); Text("Nur sichere") }.font(.note).foregroundStyle(Ink.muted)
+                    LessMore(value: $model.forYouLimit, range: 0.55...0.95, flipped: true)
                     if model.newSince > 0 { Button("Neu sortieren") { model.fillForYou() }.buttonStyle(PultButton()).help("Berücksichtigt deine letzten Entscheidungen") }
-                    if !ids.isEmpty { Button(Fmt.all(open.count)) { model.putOut(open) }.buttonStyle(PultButton()).disabled(open.isEmpty) }
+                    if !ids.isEmpty { PutAway(count: open.count) { model.putOut(open) } }
                 }
             }
             if !model.learning {
-                VStack(alignment: .leading, spacing: 14) { Text("Das Lernen ist ausgeschaltet.").font(.system(size: 15, weight: .semibold)); Button("Lernen einschalten") { model.learning = true }.buttonStyle(PultButton(role: .primary)) }
+                VStack(alignment: .leading, spacing: 14) { Text("Lernen ist aus").font(.system(size: 15, weight: .semibold)); Button("Einschalten") { model.learning = true }.buttonStyle(PultButton(role: .primary)) }
                     .padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if model.searchable == 0 {
-                Empty(title: "Dafür fehlen die Bildvektoren", text: "Richte in den Einstellungen das Modell ein. Nach dem Scan kann Lichtpult aus deinen Entscheidungen lernen.")
+                NeedsModel()
             } else {
                 Questions(large: !ready)
                 if ready {
-                    if ids.isEmpty { Empty(title: "Gerade nichts Sicheres", text: "Schieb den Regler nach links, um auch unsichere Vorschläge zu sehen.").padding(.top, 24) }
+                    if ids.isEmpty { Empty(title: "Gerade nichts Sicheres", text: "Schieb den Regler auf „Mehr“.").padding(.top, 24) }
                     else { ContactSheet(ids: ids).padding(.top, 14) }
                 } else { Spacer() }
             }
@@ -45,11 +43,11 @@ private struct Questions: View {
         let edge: CGFloat = large ? 190 : 136
         VStack(alignment: .leading, spacing: 14) {
             if large { progress }
-            HStack(alignment: .firstTextBaseline) {
-                Text(large ? "Brauchst du diese Bilder noch?" : "Hier ist sich Lichtpult unsicher").font(.system(size: 14, weight: .semibold))
-                if !large { Text("Deine Antwort hilft am meisten.").font(.note).foregroundStyle(Ink.muted) }
+            HStack(spacing: 4) {
+                Text("Behalten oder weg?").font(.system(size: 14, weight: .semibold))
+                InfoDot(large ? "Ab \(Taste.minimumOut) weggelegten und \(Taste.minimumKeep) behaltenen Bildern versucht Lichtpult erste Vorschläge. Deine Entscheidungen auf den anderen Seiten zählen mit." : "Bei diesen Bildern ist sich Lichtpult unsicher. Deine Antwort hilft ihm am meisten.")
             }
-            if model.questions.isEmpty { Text("Gerade gibt es keine offenen Fragen.").font(.row).foregroundStyle(Ink.muted) }
+            if model.questions.isEmpty { Text("Keine offenen Fragen").font(.row).foregroundStyle(Ink.muted) }
             GeometryReader { g in
                 HStack(spacing: 14) {
                     ForEach(model.questions.prefix(max(1, Int((g.size.width + 14) / (edge + 14)))), id: \.self) { id in
@@ -76,10 +74,8 @@ private struct Questions: View {
         }.buttonStyle(.plain).frame(width: t == "Weg" ? edge * 0.37 : edge * 0.63 - 6)
     }
     private var progress: some View {
-        let o = model.decidedOut, k = model.decidedKeep, enough = o >= Taste.minimumOut && k >= Taste.minimumKeep
+        let o = model.decidedOut, k = model.decidedKeep
         return VStack(alignment: .leading, spacing: 10) {
-            Text(enough ? "Deine Entscheidungen ergeben noch kein klares Muster. Mit jeder weiteren wird es deutlicher." : "Ab \(Taste.minimumOut) weggelegten und \(Taste.minimumKeep) behaltenen Bildern kann Lichtpult einen ersten Vorschlag machen. Was du auf den anderen Seiten entscheidest, zählt mit.")
-                .font(.system(size: 14)).lineSpacing(3).frame(maxWidth: 620, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 28) { bar("Weggelegt", o, Taste.minimumOut, Ink.grease); bar("Behalten", k, Taste.minimumKeep, Ink.keep) }
         }.padding(.bottom, 10)
     }
@@ -101,34 +97,24 @@ struct LearnSettings: View {
         HStack {
             Toggle("Aus meinen Entscheidungen lernen", isOn: $model.learning).toggleStyle(.checkbox).font(.row)
             Spacer()
-            Button { model.explaining = true } label: { Label("So lernt Lichtpult", systemImage: "info.circle") }.buttonStyle(PultButton())
+            Button { model.explaining = true } label: { Label("So funktioniert es", systemImage: "info.circle") }.buttonStyle(PultButton())
         }
         fact("Entscheidungen", "\(Fmt.n(model.decidedOut)) weg, \(Fmt.n(model.decidedKeep)) behalten")
         fact("Vorschläge unter „Für dich“", !model.learning ? "Aus" : taste)
         if !motifs.out.isEmpty { fact("Kommt bei dir eher weg", motifs.out.joined(separator: ", ")) }
         if !motifs.keep.isEmpty { fact("Behältst du eher", motifs.keep.joined(separator: ", ")) }
-        fact("Bestes Bild in Strecken", !model.learning ? "Feste Bewertung" : pick(groups))
-        if model.learning, let r = model.pickRule, r.isBetter {
-            if !r.changes.more.isEmpty { fact("Dir wichtiger als üblich", r.changes.more.joined(separator: ", ")) }
-            if !r.changes.less.isEmpty { fact("Dir weniger wichtig", r.changes.less.joined(separator: ", ")) }
-        }
         HStack {
-            Text("Gespeichert sind Bildvektoren, Messwerte und der Aufnahmetag. Ist ein Bild gelöscht, bleibt das ohne Verweis auf das Bild erhalten.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Button("Gelerntes zurücksetzen …") { asking = true }.buttonStyle(PultButton()).disabled(model.decisions.isEmpty && model.lessons.isEmpty && groups == 0)
+            Button("Zurücksetzen …") { asking = true }.buttonStyle(PultButton()).disabled(model.decisions.isEmpty && model.lessons.isEmpty && groups == 0)
         }
         .confirmationDialog("Gelerntes zurücksetzen?", isPresented: $asking) {
             Button("Zurücksetzen", role: .destructive) { model.forgetLessons() }
             Button("Abbrechen", role: .cancel) {}
-        } message: { Text("Lichtpult vergisst, was es aus deinen Entscheidungen gelernt hat. Deine Bilder, die Ablage und behaltene Bilder ändern sich nicht.") }
+        } message: { Text("Deine Bilder und die Ablage bleiben unverändert.") }
     }
     private var taste: String {
         guard let t = model.taste else { return "Noch zu wenige Entscheidungen" }
-        return t.isUseful ? "Aktiv, ordnet \(Int((t.quality * 100).rounded())) von 100 Bildpaaren richtig" : "Noch kein klares Muster"
-    }
-    private func pick(_ n: Int) -> String {
-        guard let r = model.pickRule else { return "Feste Bewertung, \(n) von \(PickRule.minimumGroups) Strecken gesammelt" }
-        return r.isBetter ? "Gelernt, trifft \(Int((r.quality * 100).rounded())) statt \(Int((r.before * 100).rounded())) von 100 Paaren" : "Feste Bewertung, sie trifft deine Wahl schon am besten"
+        return t.isUseful ? "Aktiv" : "Noch kein klares Muster"
     }
     private func fact(_ t: String, _ v: String) -> some View { HStack(alignment: .firstTextBaseline) { Text(t); Spacer(); Text(v).foregroundStyle(Ink.muted).monospacedDigit().multilineTextAlignment(.trailing) }.font(.row) }
 }

@@ -10,24 +10,21 @@ struct HowItLearns: View {
         let t = model.learning ? model.taste : nil
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("So lernt Lichtpult").font(.title)
-                    Text("Alles hier rechnet auf diesem Mac, mit deinen eigenen Entscheidungen.").font(.note).foregroundStyle(Ink.muted)
-                }
+                Text("So lernt Lichtpult").font(.title)
                 Spacer()
                 Button("Fertig") { model.explaining = false }.buttonStyle(PultButton()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 18)
             Rectangle().fill(Ink.line).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !model.learning { Text("Das Lernen ist gerade ausgeschaltet. Lichtpult nutzt dann keine deiner Entscheidungen.").font(.row).padding(.bottom, 20) }
-                    step(1, "Du entscheidest") { decisions }
-                    step(2, "Aus jedem Bild werden Zahlen") { numbers }
-                    step(3, "Lichtpult sucht die Grenze") { border(t) }
-                    step(4, "Es prüft sich selbst") { check(t) }
-                    step(5, "Daraus wird ein Vorschlag", last: true) { example(t) }
+                    if !model.learning { Text("Lernen ist aus").font(.row).padding(.bottom, 20) }
+                    step(1, "Du entscheidest", "Legst du viele Bilder auf einmal ab, zählt jedes einzelne weniger, weil du sie nicht einzeln beurteilt hast. Überzählige aus Strecken zählen nicht, denn sie waren nur doppelt. Deine Entscheidungen wiegen so viel wie \(Fmt.n(Int(model.decidedWeight.out.rounded()))) einzelne „Weg“ und \(Fmt.n(Int(model.decidedWeight.keep.rounded()))) einzelne „Behalten“.") { decisions }
+                    step(2, "Aus jedem Bild werden Zahlen", "Jeder Strich ist eine von \(Fmt.n(model.activeModel.dimensions)) Zahlen, mit denen \(model.activeModel.title) das Motiv beschreibt. Ähnliche Motive bekommen ähnliche Zahlen. Dazu kommen Schärfe, Bildwirkung, Gesichter, Helligkeit und Kontrast. Das Datum sieht das Modell nicht.") { numbers }
+                    step(3, "Lichtpult sucht die Grenze", "Jede Zahl bekommt ein Gewicht, bis Behaltenes und Weggelegtes möglichst weit auseinander liegen (logistische Regression). Favoriten und unmarkierte Bilder zählen schwach als „Behalten“. Jedes Bild wurde von einem Modell einsortiert, das den jeweiligen Tag nicht kannte. Beide Farben sind für sich skaliert.") { border(t) }
+                    step(4, "Es prüft sich selbst", "Lichtpult hält beim Üben ganze Tage zurück und sagt danach voraus, was du dort entschieden hast. Verglichen werden Paare aus einem behaltenen und einem weggelegten Bild. Vorschläge gibt es ab \(Int(Taste.minimumQuality * 100)) von 100 richtigen, Raten schafft 50.") { check(t) }
+                    step(5, "Daraus wird ein Vorschlag", "Was sicher genug nach „Weg“ aussieht, steht unter „Für dich“. Favoriten, mögliche Belege und Bilder der letzten 30 Tage nie. Der Grundwert gilt für alle Bilder gleich und zeigt, wohin Lichtpult ohne weitere Hinweise neigt.", last: true) { example(t) }
                     Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 24)
-                    Text("In Strecken lernt es getrennt").font(.system(size: 14, weight: .semibold)).padding(.bottom, 8)
+                    HStack(spacing: 4) { Text("Bestes Bild in Strecken").font(.system(size: 14, weight: .semibold)); InfoDot("Das lernt Lichtpult getrennt. Zuerst zählt eine feste Regel aus Schärfe, Gesichtern und Bildwirkung. Die gelernte Regel übernimmt nur, wenn sie auf anderen Strecken besser trifft.") }.padding(.bottom, 8)
                     series
                 }.padding(28)
             }
@@ -46,31 +43,23 @@ struct HowItLearns: View {
     // MARK: 1
 
     private var decisions: some View {
-        let o = model.decidedOut, k = model.decidedKeep, w = model.decidedWeight
-        return VStack(alignment: .leading, spacing: 12) {
-            text("Jedes „Behalten“ und jedes „Weg“ ist ein Beispiel. Legst du viele Bilder auf einmal ab, zählt jedes einzelne weniger, weil du sie nicht alle einzeln beurteilt hast. Überzählige aus Strecken zählen hier nicht, denn sie waren doppelt und nicht unerwünscht.")
-            HStack(spacing: 32) { tally("Weg", o, w.out, Ink.grease); tally("Behalten", k, w.keep, Ink.keep) }
-        }
+        let o = model.decidedOut, k = model.decidedKeep
+        return
+            HStack(spacing: 32) { tally("Weg", o, Ink.grease); tally("Behalten", k, Ink.keep) }
     }
-    private func tally(_ t: String, _ n: Int, _ w: Float, _ c: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func tally(_ t: String, _ n: Int, _ c: Color) -> some View {
             HStack(spacing: 7) { Circle().fill(c).frame(width: 8, height: 8); Text("\(Fmt.n(n)) \(t)").font(.system(size: 15, weight: .semibold)).monospacedDigit() }
-            Text("Gewicht wie \(Fmt.n(Int(w.rounded()))) einzelne Entscheidungen").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
-        }.accessibilityElement(children: .combine)
+            .accessibilityElement(children: .combine)
     }
 
     // MARK: 2
 
     private var numbers: some View {
         VStack(alignment: .leading, spacing: 12) {
-            text("\(model.activeModel.title) beschreibt das Motiv mit \(Fmt.n(model.activeModel.dimensions)) Zahlen. Ähnliche Motive bekommen ähnliche Zahlen. Dazu kommen Messwerte für Schärfe, Bildwirkung, Gesichter, Helligkeit und Kontrast. Das Datum sieht das Modell nicht.")
             if let id = current, let v = model.vector(id) {
                 HStack(spacing: 14) {
                     Thumb(id: id).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 6))
-                    VStack(alignment: .leading, spacing: 6) {
-                        Barcode(values: v).frame(height: 46).clipShape(.rect(cornerRadius: 5))
-                        Text("Das Motiv dieses Bildes, wie das Modell es sieht: jeder Strich ist eine der \(Fmt.n(v.count)) Zahlen.").font(.note).foregroundStyle(Ink.muted)
-                    }
+                    Barcode(values: v).frame(height: 46).clipShape(.rect(cornerRadius: 5))
                 }.accessibilityElement(children: .combine)
             }
         }
@@ -80,15 +69,13 @@ struct HowItLearns: View {
 
     @ViewBuilder private func border(_ t: Taste?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            text("Lichtpult gibt jeder Zahl ein Gewicht, bis deine behaltenen Bilder möglichst auf der einen Seite landen und die weggelegten auf der anderen. Das Verfahren heißt logistische Regression. Favoriten und unmarkierte Bilder zählen als schwache Beispiele für „Behalten“ mit.")
             if let t, !t.tested.isEmpty {
                 Split(tested: t.tested, limit: t.isUseful ? model.forYouLimit : nil).frame(height: 150)
-                Text("Oben deine behaltenen, unten deine weggelegten Bilder, einsortiert von einem Modell, das den jeweiligen Tag nicht kannte. Je weiter Grün links und Rot rechts liegt, desto besser versteht es dich. Beide Farben sind für sich skaliert.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             } else { missing }
         }
     }
     private var missing: some View {
-        Text(model.learning ? "Dafür braucht es mindestens \(Taste.minimumOut) weggelegte und \(Taste.minimumKeep) behaltene Bilder. Bisher sind es \(Fmt.n(model.decidedOut)) und \(Fmt.n(model.decidedKeep))." : "Ausgeschaltet.")
+        Text(model.learning ? "\(Fmt.n(model.decidedOut)) von \(Taste.minimumOut) weg, \(Fmt.n(model.decidedKeep)) von \(Taste.minimumKeep) behalten" : "Ausgeschaltet.")
             .font(.row).monospacedDigit().padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8))
     }
 
@@ -96,11 +83,10 @@ struct HowItLearns: View {
 
     @ViewBuilder private func check(_ t: Taste?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            text("Beim Üben hält Lichtpult ganze Tage zurück und sagt danach voraus, was du dort entschieden hast. Vorschläge gibt es erst, wenn es von 100 Paaren aus einem behaltenen und einem weggelegten Bild mindestens \(Int(Taste.minimumQuality * 100)) richtig ordnet. Raten schafft 50.")
             if let t, t.quality > 0 {
                 Scale(value: t.quality).frame(height: 44)
-                Text(t.isUseful ? "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Die Vorschläge sind aktiv." : "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Das reicht noch nicht, deshalb schlägt Lichtpult nichts vor.").font(.rowStrong).monospacedDigit()
-            } else if t != nil { Text("Deine Entscheidungen verteilen sich noch auf zu wenige Tage, um das zu prüfen.").font(.row) }
+                Text(t.isUseful ? "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Vorschläge an." : "\(Int((t.quality * 100).rounded())) von 100 Paaren richtig. Noch zu wenig.").font(.rowStrong).monospacedDigit()
+            } else if t != nil { Text("Noch zu wenige Tage zum Prüfen").font(.row) }
         }
     }
 
@@ -109,7 +95,6 @@ struct HowItLearns: View {
     private var current: String? { examples.indices.contains(at) ? examples[at] : examples.first }
     @ViewBuilder private func example(_ t: Taste?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            text("Für jedes unentschiedene Bild entsteht so ein Wert. Was sicher genug nach „Weg“ aussieht, steht unter „Für dich“. Favoriten, mögliche Belege und Bilder der letzten 30 Tage schlägt Lichtpult dort nie vor. In die Ablage legst immer nur du.")
             if let t, t.isUseful, let id = current, let item = model.byID[id], let v = model.vector(id) {
                 let r = t.reasons(item, v), top = max(1, r.map { abs($0.push) }.max() ?? 1), p = Int((t.value(item, v) * 100).rounded())
                 HStack(alignment: .top, spacing: 20) {
@@ -124,7 +109,6 @@ struct HowItLearns: View {
                             HStack(spacing: 12) { Text(x.name).font(.row).frame(width: 92, alignment: .leading); Push(part: CGFloat(x.push / top)).frame(height: 14) }
                                 .accessibilityElement(children: .ignore).accessibilityLabel("\(x.name): spricht für \(x.push > 0 ? "Weg" : "Behalten")")
                         }
-                        Text("Der Grundwert gilt für alle Bilder gleich. Er zeigt, wohin Lichtpult ohne weitere Hinweise neigt.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
                         let near = model.nearestDecided(id)
                         if !near.isEmpty {
                             Text("Deine ähnlichsten Entscheidungen").font(.note).foregroundStyle(Ink.muted).padding(.top, 8)
@@ -144,28 +128,26 @@ struct HowItLearns: View {
     @ViewBuilder private var series: some View {
         let n = model.preferences.count, r = model.learning ? model.pickRule : nil
         VStack(alignment: .leading, spacing: 12) {
-            text("Welches Bild einer Strecke das beste ist, bewertet zuerst eine feste Regel, vor allem nach Schärfe, Gesichtern und Bildwirkung. Lässt du andere Bilder übrig, vergleicht Lichtpult sie mit den weggelegten. Die gelernte Regel übernimmt nur, wenn sie auf anderen Strecken besser trifft als die feste.")
             if let r {
                 if r.isBetter {
-                    Text("Die gelernte Regel ist aktiv. Sie trifft \(Int((r.quality * 100).rounded())) statt \(Int((r.before * 100).rounded())) von 100 Paaren.").font(.rowStrong).monospacedDigit()
+                    Text("Gelernt: \(Int((r.quality * 100).rounded())) statt \(Int((r.before * 100).rounded())) von 100 Paaren richtig").font(.rowStrong).monospacedDigit()
                     if !r.changes.more.isEmpty { Text("Dir wichtiger als üblich: \(r.changes.more.joined(separator: ", "))").font(.row) }
                     if !r.changes.less.isEmpty { Text("Dir weniger wichtig: \(r.changes.less.joined(separator: ", "))").font(.row) }
-                } else { Text("Die feste Regel trifft deine Wahl derzeit am besten und bleibt aktiv.").font(.rowStrong) }
-            } else if model.learning { Text("Noch gilt die feste Regel. Für eine gelernte sind \(n) von \(PickRule.minimumGroups) Strecken gesammelt.").font(.rowStrong).monospacedDigit() }
+                } else { Text("Die feste Regel trifft deine Wahl am besten").font(.rowStrong) }
+            } else if model.learning { Text("\(n) von \(PickRule.minimumGroups) Strecken gesammelt").font(.rowStrong).monospacedDigit() }
         }
     }
 
     // MARK: Bausteine
 
-    private func text(_ t: String) -> some View { Text(t).font(.system(size: 13)).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
     /// Die Nummern stehen für eine echte Reihenfolge: Jeder Schritt braucht das Ergebnis des vorigen.
-    private func step<C: View>(_ n: Int, _ title: String, last: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
+    private func step<C: View>(_ n: Int, _ title: String, _ info: String, last: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 6) {
                 Text("\(n)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.accent).frame(width: 26, height: 26).background(Ink.pane, in: .circle).overlay { Circle().strokeBorder(Ink.line) }
                 if !last { Rectangle().fill(Ink.line).frame(width: 1).frame(maxHeight: .infinity) }
             }
-            VStack(alignment: .leading, spacing: 8) { Text(title).font(.system(size: 14, weight: .semibold)).padding(.top, 4); c() }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 4) { Text(title).font(.system(size: 14, weight: .semibold)); InfoDot(info) }.padding(.top, 2); c() }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, last ? 0 : 28)
         }
     }

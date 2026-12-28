@@ -24,7 +24,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Einstellungen").font(.title).padding(.top, 22).padding(.bottom, 20)
 
-                block("Modell", "Macht aus jedem Bild einen Vektor, für die Suche in eigenen Worten und für ähnliche Bilder. Es rechnet nur auf diesem Mac.") {
+                block("Modell", info: "Macht die Suche in eigenen Worten und ähnliche Bilder möglich. Es rechnet nur auf diesem Mac. Beim Wechsel werden nur fehlende Bilder neu berechnet, deine Markierungen bleiben.") {
                     VStack(spacing: 0) {
                         ForEach(EmbeddingModel.all) { m in
                             ModelRow(spec: m) { removing = m }
@@ -32,58 +32,55 @@ struct SettingsView: View {
                         }
                     }.padding(.vertical, -14)
                     if let e = model.modelError { Text(e).font(.row).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
-                    Text("Jedes Modell behält seine eigenen Vektoren. Beim Wechsel werden nur die fehlenden berechnet, Messwerte und Markierungen bleiben.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                 }
 
-                block("Lernen", "Ein kleines persönliches Modell auf diesem Mac. SigLIP 2 bleibt dabei unverändert.") { LearnSettings() }
+                block("Lernen", info: "Gespeichert werden Zahlen zum Motiv, Messwerte und der Aufnahmetag, nur auf diesem Mac. Ist ein Bild gelöscht, bleibt das ohne Verweis auf das Bild erhalten.") { LearnSettings() }
 
-                block("Unschärfe", "\(Fmt.pictures(model.findings[.blurred]?.count ?? 0)) gelten gerade als verwackelt oder unscharf.") {
-                    slider("Strenge", $model.strictness, 0...1, "Nur klare Fälle", "Auch Grenzfälle")
+                block("Unschärfe", "\(Fmt.pictures(model.findings[.blurred]?.count ?? 0))") {
+                    LessMore(value: $model.strictness, range: 0...1, width: nil)
                 }
 
-                block("Strecken", "\(Fmt.n(model.series.count)) Strecken mit \(Fmt.pictures(model.series.reduce(0) { $0 + $1.ids.count })).") {
-                    line("Höchster Abstand zwischen zwei Aufnahmen") {
+                block("Strecken", "\(Fmt.n(model.series.count)) Strecken", info: "Aufnahmen gehören zusammen, wenn sie sich ähneln und die Pause dazwischen nicht zu lang ist.") {
+                    line("Längste Pause") {
                         Picker("", selection: $model.tuning.gap) {
                             Text("30 Sekunden").tag(30.0); Text("1 Minute").tag(60.0); Text("3 Minuten").tag(180.0)
                             Text("10 Minuten").tag(600.0); Text("30 Minuten").tag(1800.0); Text("2 Stunden").tag(7200.0)
-                        }.labelsHidden().fixedSize().accessibilityLabel("Höchster Abstand zwischen zwei Aufnahmen")
+                        }.labelsHidden().fixedSize().accessibilityLabel("Längste Pause")
                     }
-                    slider("Ähnlichkeit", $model.tuning.series, 0.60...0.95, "Ungefähr gleich", "Fast identisch")
+                    LessMore(value: $model.tuning.series, range: 0.60...0.95, flipped: true, width: nil)
                 }
 
-                block("Duplikate", "\(Fmt.n(model.duplicates.count)) Gruppen. Verglichen wird über die ganze Mediathek, egal wann aufgenommen.") {
-                    slider("Ähnlichkeit", $model.tuning.duplicates, 0.94...0.995, "Sehr ähnlich", "Praktisch gleich")
+                block("Duplikate", "\(Fmt.n(model.duplicates.count)) Gruppen", info: "Verglichen wird die ganze Mediathek, egal wann aufgenommen.") {
+                    LessMore(value: $model.tuning.duplicates, range: 0.94...0.995, flipped: true, width: nil)
                 }
 
-                block("Zweckfotos", "\(Fmt.pictures(model.purpose.motif.count)) sind gerade vorgeschlagen. Motive mit einer Frist erscheinen erst, wenn sie als Nachweis kaum noch gebraucht werden.") {
-                    slider("Strenge", $model.purposeOptions.strictness, 0...1, "Nur klare Fälle", "Auch Grenzfälle")
+                block("Zweckfotos", "\(Fmt.pictures(model.purpose.motif.count))", info: "Motive mit einer Frist erscheinen erst, wenn du sie als Nachweis kaum noch brauchst.") {
+                    LessMore(value: $model.purposeOptions.strictness, range: 0...1, width: nil)
                     MotifPicker()
                 }
 
-                block("Große Videos", "\(Fmt.n(model.findings[.bigVideo]?.count ?? 0)) Videos liegen darüber.") {
-                    line("Anzeigen ab") {
+                block("Große Videos", "\(Fmt.n(model.findings[.bigVideo]?.count ?? 0)) Videos") {
+                    line("Ab") {
                         Picker("", selection: $model.tuning.bigVideo) {
                             ForEach([50, 100, 250, 500, 1000] as [Int64], id: \.self) { Text(Fmt.bytes($0 * 1_000_000)).tag($0 * 1_000_000) }
                         }.labelsHidden().fixedSize().accessibilityLabel("Große Videos anzeigen ab")
                     }
                 }
 
-                block("iCloud", "Ohne Haken nutzt der Scan nur Vorschauen, die schon auf dem Mac liegen.") {
+                block("iCloud", info: "Ohne Haken nutzt der Scan nur Vorschauen, die schon auf dem Mac liegen.") {
                     Toggle("Fehlende Vorschauen aus iCloud laden", isOn: $model.network).toggleStyle(.checkbox).font(.row)
                 }
 
-                block("Daten", "Bilder werden nie kopiert. Gespeichert sind nur Messwerte, Vektoren und deine Markierungen.") {
-                    fact("Ausgewertete Objekte", Fmt.n(model.items.count { $0.state == .analyzed }))
-                    fact("Bildvektoren für Strecken und Duplikate", "\(Fmt.n(model.visionCount)), je 768 Werte, Apple Vision")
-                    fact("Vorschau für die Auswertung", "\(Quality.workingEdge) Pixel lange Kante")
+                block("Daten", info: "Bilder werden nie kopiert. Gespeichert sind Messwerte, Bildvektoren und deine Markierungen. Für Strecken und Duplikate sind es \(Fmt.n(model.visionCount)) Vektoren mit je 768 Werten aus Apple Vision, berechnet aus Vorschauen mit \(Quality.workingEdge) Pixeln.") {
+                    fact("Ausgewertet", Fmt.n(model.items.count { $0.state == .analyzed }))
                     fact("Datenbank", Fmt.bytes(model.databaseBytes))
-                    if model.deleted.count > 0 { fact("Bisher gelöscht", "\(Fmt.n(model.deleted.count)) Objekte, \(Fmt.bytes(model.deleted.bytes))") }
+                    if model.deleted.count > 0 { fact("Bisher gelöscht", Fmt.bytes(model.deleted.bytes)) }
                     Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([AppModel.support]) }.buttonStyle(PultButton())
                 }
 
                 HStack {
                     Spacer()
-                    Button("Erkennung auf Standard zurücksetzen") { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
+                    Button("Regler zurücksetzen") { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
                         .buttonStyle(PultButton()).disabled(model.tuning == .init() && model.strictness == 0.5 && model.purposeOptions == .init())
                 }.padding(.top, 20).overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
             }
@@ -95,28 +92,21 @@ struct SettingsView: View {
             Button("Modell löschen", role: .destructive) { Task { await model.removeModel(m) } }
             Button("Abbrechen", role: .cancel) {}
         } message: { m in
-            Text("Die Modelldateien verschwinden von diesem Mac\(model.installed[m.id].map { " und machen \(Fmt.bytes($0)) frei" } ?? ""). Deine Bilder, Auswertungen und die schon berechneten Vektoren bleiben. Für die Suche musst du das Modell dann neu laden.")
+            Text("\(model.installed[m.id].map { "Macht \(Fmt.bytes($0)) frei. " } ?? "")Für die Suche musst du es dann neu laden. Deine Bilder bleiben.")
         }
     }
 
-    private func block<C: View>(_ title: String, _ note: String, @ViewBuilder _ content: () -> C) -> some View {
+    private func block<C: View>(_ title: String, _ note: String = "", info: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
         HStack(alignment: .top, spacing: 32) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 14, weight: .semibold))
-                Text(note).font(.note).foregroundStyle(Ink.muted).lineSpacing(2).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) { Text(title).font(.system(size: 14, weight: .semibold)); if let info { InfoDot(info) } }.frame(height: 22)
+                if !note.isEmpty { Text(note).font(.note).foregroundStyle(Ink.muted).lineSpacing(2).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
             }.frame(width: 220, alignment: .leading)
             VStack(alignment: .leading, spacing: 14) { content() }.frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.vertical, 22).overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
     }
     private func line<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { Text(t).font(.row); Spacer(); c() } }
     private func fact(_ t: String, _ v: String) -> some View { HStack { Text(t); Spacer(); Text(v).foregroundStyle(Ink.muted).monospacedDigit() }.font(.row) }
-    private func slider(_ t: String, _ v: Binding<Double>, _ r: ClosedRange<Double>, _ low: String, _ high: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack { Text(t); Spacer(); Text("\(Int((v.wrappedValue * 100).rounded())) %").foregroundStyle(Ink.muted).monospacedDigit() }.font(.row)
-            Slider(value: v, in: r).labelsHidden().accessibilityLabel(t)
-            HStack { Text(low); Spacer(); Text(high) }.font(.note).foregroundStyle(Ink.muted)
-        }
-    }
 }
 
 private struct ModelRow: View {
@@ -127,11 +117,8 @@ private struct ModelRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: active ? "largecircle.fill.circle" : "circle").font(.system(size: 14)).foregroundStyle(active ? Ink.accent : Ink.muted).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(spec.title).font(.rowStrong)
+                HStack(spacing: 4) { Text(spec.title).font(.rowStrong); InfoDot("\(Fmt.n(spec.dimensions)) Werte je Bild, sieht \(spec.imageEdge) × \(spec.imageEdge) Pixel. Lizenz Apache 2.0, von huggingface.co/\(spec.repo). \(status(size))") }.frame(height: 18)
                 Text(spec.summary).font(.row).foregroundStyle(Ink.muted)
-                Text("\(Fmt.n(spec.dimensions)) Werte je Bild, sieht \(spec.imageEdge) × \(spec.imageEdge) Pixel, Apache 2.0. ").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
-                    + Text("[Quelle](https://huggingface.co/\(spec.repo))").font(.note)
-                Text(status(size)).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 if loading { ProgressView(value: model.modelProgress ?? 0) { Text((model.modelProgress ?? 0) < 0.999 ? "\(Int((model.modelProgress ?? 0) * 100)) % geladen" : "Wird eingerichtet und geprüft").font(.note).monospacedDigit() }.padding(.top, 4) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {

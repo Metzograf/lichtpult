@@ -29,8 +29,8 @@ extension Finding {
         case .blank: "Eine einzige Farbfläche, oft ein Finger vor der Linse."
         case .smudged: "Ein Schleier liegt über dem Bild, meist von einer verschmierten Linse."
         case .screenshot: "Als Bildschirmfoto gespeichert."
-        case .document: "Fotografierte Belege, Zettel und Produkte. Vor dem Aussortieren kurz prüfen."
-        case .bigVideo: "Die größten zuerst. Ab welcher Größe Videos hier stehen, legst du in den Einstellungen fest."
+        case .document: "Fotografierte Belege, Zettel und Produkte."
+        case .bigVideo: "Die größten zuerst. Die Mindestgröße steht in den Einstellungen."
         }
     }
 }
@@ -96,6 +96,8 @@ final class AppModel {
     private(set) var questions: [String] = []
     /// So viele Entscheidungen kamen dazu, seit die Seite sortiert wurde.
     private(set) var newSince = 0
+    /// Was eine Sammelaktion wirklich ablegen würde
+    func undecided(_ ids: [String]) -> [String] { ids.filter { !isOut($0) && marks[$0] != .keep && byID[$0]?.favorite != true } }
     var forYouLimit = 0.75 { didSet { if forYouLimit != oldValue { fillForYou() } } }
     var forYouFaces = false { didSet { if forYouFaces != oldValue { fillForYou() } } }
     /// Im Einsatz: die gelernte Regel nur, wenn sie nachweislich besser trifft.

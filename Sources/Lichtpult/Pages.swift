@@ -15,7 +15,7 @@ struct Overview: View {
                     ScanHeader(found: all.count, bytes: model.bytes(all))
                 } else {
                     Text(headline(all)).font(.display).lineSpacing(3).fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
-                    Text(sub(defects.count, extra.count)).font(.system(size: 14)).foregroundStyle(Ink.muted).padding(.top, 8)
+                    if !model.items.isEmpty { Text("\(Fmt.bytes(model.bytes(all))) von \(Fmt.bytes(model.items.reduce(0) { $0 + $1.bytes }))").font(.system(size: 14)).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 8) }
                 }
                 if !model.months.isEmpty { Timeline().padding(.top, 30) }
                 VStack(spacing: 0) {
@@ -27,10 +27,7 @@ struct Overview: View {
     private func headline(_ ids: [String]) -> String {
         if model.items.isEmpty { return model.scanning ? "Die ersten Bilder kommen gleich" : "Hier liegen noch keine Bilder" }
         if ids.isEmpty { return "Bisher ist nichts auszusortieren" }
-        return "\(Fmt.pictures(ids.count)) \(ids.count == 1 ? "könnte" : "könnten") weg, zusammen \(Fmt.bytes(model.bytes(ids)))"
-    }
-    private func sub(_ d: Int, _ e: Int) -> String {
-        "\(Fmt.n(d)) misslungen, \(Fmt.n(e)) überzählig aus Strecken und Duplikaten. Insgesamt \(Fmt.n(model.items.count)) Objekte mit \(Fmt.bytes(model.items.reduce(0) { $0 + $1.bytes }))."
+        return "\(Fmt.pictures(ids.count)) \(ids.count == 1 ? "könnte" : "könnten") weg"
     }
     struct Row { let title: String; let ids: [String]; let count: String; let target: Section }
     private var rows: [Row] {
@@ -74,7 +71,7 @@ private struct ScanHeader: View {
                 ZStack(alignment: .leading) { Capsule().fill(Ink.sunken); Capsule().fill(Ink.accent).frame(width: g.size.width * share) }
             }.frame(height: 6).animation(calm ? nil : .linear(duration: 0.5), value: share).padding(.top, 14)
             .accessibilityElement().accessibilityLabel("Fortschritt").accessibilityValue("\(Int(share * 100)) Prozent")
-            Text(found == 0 ? "Treffer erscheinen hier, sobald sie gefunden sind." : "Bisher \(found == 1 ? "könnte" : "könnten") \(Fmt.pictures(found)) weg, zusammen \(Fmt.bytes(bytes)). Du kannst schon durchsehen, während der Scan weiterläuft.")
+            Text(found == 0 ? " " : "Bisher \(found == 1 ? "könnte" : "könnten") \(Fmt.pictures(found)) weg, \(Fmt.bytes(bytes))")
                 .font(.system(size: 14)).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 12)
         }
     }
@@ -160,19 +157,15 @@ struct FindingView: View {
     let finding: Finding
     var body: some View {
         @Bindable var model = model
-        let ids = model.findings[finding] ?? [], open = ids.filter { !model.isOut($0) }
+        let ids = model.findings[finding] ?? [], open = model.undecided(ids)
         VStack(spacing: 0) {
-            PageHead(title: finding.title, note: "\(finding.hint)\n\(finding == .bigVideo ? "\(Fmt.n(ids.count)) Videos" : Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))") {
+            PageHead(title: finding.title, note: "\(finding == .bigVideo ? "\(Fmt.n(ids.count)) Videos" : Fmt.pictures(ids.count)), \(Fmt.bytes(model.bytes(ids)))", info: finding.hint) {
                 if finding == .blurred {
-                    HStack(spacing: 8) {
-                        Text("Nur klare Fälle"); Slider(value: $model.strictness, in: 0...1).frame(width: 110).labelsHidden().accessibilityLabel("Strenge"); Text("Auch Grenzfälle")
-                    }.font(.note).foregroundStyle(Ink.muted)
+                    LessMore(value: $model.strictness, range: 0...1)
                 }
-                if !ids.isEmpty {
-                    Button("Alle in die Ablage") { model.putOut(ids) }.buttonStyle(PultButton(role: finding.isDefect ? .primary : .plain)).disabled(open.isEmpty)
-                }
+                if !ids.isEmpty { PutAway(count: open.count, role: finding.isDefect ? .primary : .plain) { model.putOut(open) } }
             }
-            if ids.isEmpty { Empty(title: "Nichts gefunden", text: model.scanning ? "Der Scan läuft noch. Treffer erscheinen hier von selbst." : "In dieser Kategorie liegt kein Bild.") }
+            if ids.isEmpty { Empty(title: model.scanning ? "Noch nichts gefunden" : "Nichts gefunden") }
             else { ContactSheet(ids: ids, caption: { i in i.kind == .video ? "\(Fmt.bytes(i.bytes)), \(Fmt.duration(i.duration))" : nil }) }
         }
     }
@@ -203,11 +196,11 @@ struct GroupsView: View {
         let rest = all.flatMap(model.surplus)
         VStack(spacing: 0) {
             PageHead(title: kind == .series ? "Strecken" : "Duplikate",
-                     note: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert. Grün gerahmte Bilder bleiben, gestrichelt ist ein Vorschlag. Du kannst beliebig viele behalten." : "Fast identische Bilder aus verschiedenen Zeiten. Grün gerahmte Bilder bleiben, gestrichelt ist ein Vorschlag. Du kannst beliebig viele behalten.")
-                        + "\n\(Fmt.pictures(rest.count)) überzählig, \(Fmt.bytes(model.bytes(rest)))") {
+                     note: "\(Fmt.pictures(rest.count)) überzählig, \(Fmt.bytes(model.bytes(rest)))",
+                     info: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert." : "Fast identische Bilder, egal wann aufgenommen.") + " Grün gerahmte Bilder bleiben, gestrichelt ist ein Vorschlag. Du kannst beliebig viele behalten.") {
                 Toggle("Fertige ausblenden", isOn: $hideDone).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
             }
-            if groups.isEmpty { Empty(title: all.isEmpty ? "Keine Gruppen gefunden" : "Alles durchgesehen", text: model.scanning ? "Der Scan läuft noch. Gruppen erscheinen hier von selbst." : all.isEmpty ? "Kein Bild kommt mehrfach vor." : "Die aussortierten Bilder warten in der Ablage.") }
+            if groups.isEmpty { Empty(title: !all.isEmpty ? "Alles durchgesehen" : model.scanning ? "Noch nichts gefunden" : "Nichts gefunden") }
             else { ScrollView { LazyVStack(alignment: .leading, spacing: 0) { ForEach(groups) { GroupRow(group: $0) } }.padding(.bottom, 40) } }
         }.onDisappear { model.usePickRule() }
     }
@@ -222,9 +215,9 @@ private struct GroupRow: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(when(items)).font(.system(size: 14, weight: .semibold))
-                Text("\(Fmt.pictures(items.count)), \(kept.count == 1 ? "1 bleibt" : "\(kept.count) bleiben"), \(Fmt.bytes(model.bytes(rest))) überzählig").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Text(Fmt.pictures(items.count)).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
-                Button(rest.isEmpty ? "Alle bleiben" : open.isEmpty ? "Erledigt" : "\(open.count) \(open.count == 1 ? "übriges" : "übrige") in die Ablage") { model.putOut(open) }.buttonStyle(PultButton()).monospacedDigit().disabled(open.isEmpty)
+                PutAway(count: open.count) { model.putOut(open) }
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 16) {
@@ -281,17 +274,16 @@ struct SearchView: View {
                     late.cancel()
                     if !Task.isCancelled { hits = r; searched = q; busy = false }
                 }
-                if busy, hits.isEmpty { Empty(title: "Suche läuft", text: "Beim ersten Mal wird das Modell in den Speicher geladen. Das dauert ein paar Sekunden.") }
-                else if searched.isEmpty { Empty(title: "Suche in eigenen Worten", text: "Zum Beispiel „Hund am Strand“, „Kassenbon“ oder „Kinder mit Schlitten“. \(Fmt.n(model.searchable)) Bilder sind durchsuchbar.") }
-                else if hits.isEmpty { Empty(title: "Kein passendes Bild", text: "Beschreibe das Motiv anders oder allgemeiner.") }
+                if busy, hits.isEmpty { Empty(title: "Suche läuft") }
+                else if searched.isEmpty { HStack(spacing: 8) { ForEach(["Hund am Strand", "Kassenbon", "Kinder mit Schlitten"], id: \.self) { e in Button(e) { query = e }.buttonStyle(PultButton()) } }
+                        .padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
+                else if hits.isEmpty { Empty(title: "Nichts gefunden", text: "Versuch es allgemeiner.") }
                 else {
-                    HStack { Text("\(Fmt.pictures(hits.count)), die besten zuerst").font(.row).foregroundStyle(Ink.muted) }.padding(.horizontal, 32).padding(.bottom, 12)
                     ContactSheet(ids: hits, takesFocus: false).id(searched)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Für die Suche in eigenen Worten braucht Lichtpult das Modell \(model.activeModel.title) von Google. Es wird einmal geladen und arbeitet danach ohne Internet.").font(.system(size: 14)).lineSpacing(4)
-                    Text("\(Fmt.bytes(model.activeModel.bytes)) von huggingface.co/\(model.activeModel.repo). Lizenz: Apache 2.0. Andere Modelle findest du in den Einstellungen.").font(.row).foregroundStyle(Ink.muted)
+                    HStack(spacing: 6) { Text("Die Suche braucht ein Modell").font(.system(size: 14)); InfoDot("\(model.activeModel.title) von Google, geladen von huggingface.co/\(model.activeModel.repo), Lizenz Apache 2.0. Danach läuft die Suche ohne Internet. Andere Modelle findest du in den Einstellungen.") }
                     if let p = model.modelProgress { ProgressView(value: p) { Text(p < 0.999 ? "\(Int(p * 100)) % geladen" : "Wird eingerichtet").font(.note).monospacedDigit() } }
                     else { Button("Modell laden, \(Fmt.bytes(model.activeModel.bytes))") { model.install(model.activeModel) }.buttonStyle(PultButton(role: .primary)) }
                     if let e = model.modelError { Text(e).font(.row).foregroundStyle(Ink.grease) }
@@ -315,34 +307,34 @@ struct TrayView: View {
         VStack(spacing: 0) {
             PageHead(title: "Ablage", note: note(free, held)) {
                 if !ids.isEmpty {
-                    Button(some || !held.isEmpty ? "Diese \(Fmt.n(ids.count)) zurücklegen" : "Alle zurücklegen") { model.release(ids) }.buttonStyle(PultButton())
+                    Button("\(Fmt.n(ids.count)) zurücklegen") { model.release(ids) }.buttonStyle(PultButton())
                     if !some, !free.isEmpty { Button("\(Fmt.n(free.count)) löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger)) }
                 }
             }
             if !odd.isEmpty {
                 band("exclamationmark.circle", odd.count == 1 ? "1 Bild kurz prüfen" : "\(Fmt.n(odd.count)) Bilder kurz prüfen",
-                     "Bisher landete ein Bild auch dann hier, wenn du es nur vergrößern wolltest. Diese Bilder wurden einzeln markiert.") {
-                    Button(some ? "Ganze Ablage zeigen" : "Nur diese zeigen") { only.toggle() }.buttonStyle(PultButton())
+                     "Früher landete ein Bild auch dann hier, wenn du es nur vergrößern wolltest. Diese Bilder wurden einzeln markiert.") {
+                    Button(some ? "Alle zeigen" : "Zeigen") { only.toggle() }.buttonStyle(PultButton())
                     Button("Passt so") { model.confirmSuspects(); only = false }.buttonStyle(PultButton())
                 }
             }
             if !held.isEmpty, !some {
-                band("square.stack.3d.down.right", held.count == 1 ? "1 Serienbild bleibt vorerst hier" : "\(Fmt.n(held.count)) Serienbilder bleiben vorerst hier",
+                band("square.stack.3d.down.right", held.count == 1 ? "1 Serienbild ist noch gesperrt" : "\(Fmt.n(held.count)) Serienbilder sind noch gesperrt",
                      PhotosLibrary.partlyWorks == false ? "macOS löscht auf diesem Mac nur ganze Serien. Behältst du Bilder daraus, bleibt der Rest deshalb hier."
                          : "Mit dem Titelbild einer Serie löscht macOS die ganze Serie. Behältst du andere Bilder daraus, bleibt das Titelbild deshalb hier.") {
-                    if !free.isEmpty { Button(inBursts ? "Ganze Ablage zeigen" : "Serien zeigen") { bursts.toggle() }.buttonStyle(PultButton()) }
+                    if !free.isEmpty { Button(inBursts ? "Alle zeigen" : "Zeigen") { bursts.toggle() }.buttonStyle(PultButton()) }
                 }
             }
             if inBursts {
                 ScrollView { LazyVStack(alignment: .leading, spacing: 0) { ForEach(model.heldBursts) { BurstRow(burst: $0) } }.padding(.bottom, 40) }
-            } else if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Fahr mit der Maus über ein Bild und klick auf das Kreuz, oder drück X. Dann liegt es hier.") }
+            } else if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Klick bei einem Bild auf das Kreuz.") }
             else { ContactSheet(ids: ids, inTray: true) }
             if let since = model.deleted.since {
                 HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Seit \(Fmt.day(since)) gelöscht: \(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte"), \(Fmt.bytes(model.deleted.bytes))").monospacedDigit()
-                        if model.source?.isPhotosLibrary == true { Text("Platz in iCloud wird erst frei, wenn du in der Fotos-App auch „Zuletzt gelöscht“ leerst. Sonst passiert das nach bis zu 30 Tagen von selbst.") }
-                    }.font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 4) {
+                        Text("Bisher \(Fmt.bytes(model.deleted.bytes)) gelöscht").monospacedDigit()
+                        InfoDot("\(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte") seit \(Fmt.day(since))." + (model.source?.isPhotosLibrary == true ? " Platz in iCloud wird erst frei, wenn du in der Fotos-App auch „Zuletzt gelöscht“ leerst. Sonst passiert das nach bis zu 30 Tagen von selbst." : ""))
+                    }.font(.note).foregroundStyle(Ink.muted)
                     Spacer(minLength: 12)
                     if model.source?.isPhotosLibrary == true { Button("Fotos öffnen") { openPhotos() }.buttonStyle(PultButton()) }
                 }
@@ -353,21 +345,18 @@ struct TrayView: View {
         .task(id: model.burstKeys) { await model.refreshBursts() }
     }
     private func note(_ free: [String], _ held: [String]) -> String {
-        if free.isEmpty, held.isEmpty { return "Hier sammelst du, was wegkann." }
-        if free.isEmpty { return "\(Fmt.pictures(held.count)), \(Fmt.bytes(model.bytes(held)))." }
-        return "\(Fmt.pictures(free.count)) zum Löschen bereit, \(Fmt.bytes(model.bytes(free))). Noch ist davon nichts gelöscht."
+        if free.isEmpty, held.isEmpty { return "" }
+        if free.isEmpty { return "\(Fmt.pictures(held.count)), \(Fmt.bytes(model.bytes(held)))" }
+        return "\(Fmt.pictures(free.count)), \(Fmt.bytes(model.bytes(free)))"
     }
     private func band(_ icon: String, _ title: String, _ text: String, @ViewBuilder _ buttons: () -> some View) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Ink.accent)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.rowStrong)
-                Text(text).font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
-            }
+            HStack(spacing: 4) { Text(title).font(.rowStrong); InfoDot(text) }
             Spacer(minLength: 12)
             buttons()
         }
-        .padding(14).background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
+        .padding(.horizontal, 14).padding(.vertical, 10).background(Ink.pane, in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Ink.line) }
         .padding(.horizontal, 32).padding(.bottom, 16)
     }
 }
@@ -387,14 +376,15 @@ private struct BurstRow: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(first.map { "\(Fmt.day($0)), \(Fmt.time($0))" } ?? "Ohne Datum").font(.system(size: 14, weight: .semibold))
-                Text("\(Fmt.n(burst.ids.count - rest.count)) von \(Fmt.pictures(burst.ids.count)) in der Ablage" + (kept > 0 ? ", \(Fmt.n(kept)) behalten oder Favorit" : "")).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Text("\(Fmt.n(burst.ids.count - rest.count)) von \(Fmt.pictures(burst.ids.count)) in der Ablage").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
+                if kept > 0 {
+                    InfoDot((state?.picked == true ? "In Fotos ist für diese Serie schon eine Auswahl getroffen, deshalb ändert Lichtpult daran nichts. " : "")
+                        + "So wirst du den Rest in der Fotos-App los:\n\n1. Serie öffnen und „Auswahl treffen“\n2. Bilder anklicken, die bleiben\n3. „Fertig“, dann „Nur Auswahl behalten“")
+                    if model.source?.isPhotosLibrary == true { Button("Fotos öffnen") { openPhotos() }.buttonStyle(PultButton()) }
+                }
                 Button("Zurücklegen") { model.release(burst.ids) }.buttonStyle(PultButton())
-                if !free.isEmpty { Button(free.count == 1 ? "Übriges auch ablegen" : "Übrige \(Fmt.n(free.count)) auch ablegen") { model.putOut(free) }.buttonStyle(PultButton()).monospacedDigit() }
-            }
-            if kept > 0 {
-                Text((state?.picked == true ? "Für diese Serie hast du in der Fotos-App schon eine Auswahl getroffen, deshalb ändert Lichtpult daran nichts. " : "")
-                     + "Den Rest wirst du in der Fotos-App los: Serie öffnen, „Auswahl treffen“, deine Bilder anklicken, „Fertig“ und dann „Nur Auswahl behalten“.").font(.note).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
+                if !free.isEmpty { PutAway(count: free.count) { model.putOut(free) } }
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
@@ -424,18 +414,18 @@ struct ConfirmDelete: View {
             Text("\(videos == 0 ? Fmt.pictures(ids.count) : "\(Fmt.n(ids.count)) Objekte") löschen?").font(.title)
             HStack(spacing: 3) { ForEach(ids.prefix(7), id: \.self) { Thumb(id: $0, edge: 160).frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 2)) } }.padding(.top, 16)
             VStack(alignment: .leading, spacing: 9) {
+                fact(Fmt.bytes(model.bytes(ids)), "internaldrive")
                 if library {
-                    Text("Sie verschwinden mit iCloud-Fotos auf allen deinen Geräten.").fontWeight(.semibold)
-                    Text("In der Fotos-App liegen sie noch bis zu 30 Tage unter „Zuletzt gelöscht“. Der iCloud-Speicher wird erst frei, wenn sie auch dort weg sind. macOS fragt gleich noch einmal nach.")
-                } else { Text("Die Dateien wandern in den Papierkorb dieses Macs.") }
-                Text("Zusammen \(Fmt.bytes(model.bytes(ids))).")
-                if videos > 0 { warn("Darunter \(videos == 1 ? "ist 1 Video" : "sind \(Fmt.n(videos)) Videos").") }
-                if held > 0 { Text("\(Fmt.n(held)) \(held == 1 ? "Serienbild bleibt" : "Serienbilder bleiben") in der Ablage, damit deine behaltenen Bilder aus \(held == 1 ? "der Serie" : "den Serien") nicht mit verschwinden.") }
-                if !plan.probe.isEmpty, PhotosLibrary.partlyWorks == nil { probe }
+                    fact("Auch auf deinen anderen Geräten", "icloud")
+                    HStack(spacing: 4) { fact("Bis zu 30 Tage wiederherstellbar", "clock.arrow.circlepath"); InfoDot("So lange liegen sie in der Fotos-App unter „Zuletzt gelöscht“. Der iCloud-Speicher wird erst frei, wenn sie auch dort weg sind.") }
+                } else { fact("In den Papierkorb dieses Macs", "trash") }
+                if held > 0 { HStack(spacing: 4) { fact("\(Fmt.n(held)) \(held == 1 ? "Serienbild bleibt" : "Serienbilder bleiben") in der Ablage", "lock"); InfoDot("Sonst würden deine behaltenen Bilder aus \(held == 1 ? "der Serie" : "den Serien") mit verschwinden.") } }
+                if videos > 0 { warn(videos == 1 ? "1 Video dabei" : "\(Fmt.n(videos)) Videos dabei") }
                 let odd = model.suspects.count { chosen.contains($0) }
-                if odd > 0 { warn("\(Fmt.pictures(odd)) davon \(odd == 1 ? "liegt" : "liegen") vielleicht nur hier, weil du \(odd == 1 ? "es" : "sie") vergrößert hast. Sieh in der Ablage nach.") }
-                if favorites > 0 { warn("Darunter \(favorites == 1 ? "ist 1 Favorit" : "sind \(Fmt.n(favorites)) Favoriten").") }
-                if whole > 0 { warn("Bei \(whole == 1 ? "1 Gruppe" : "\(Fmt.n(whole)) Gruppen") bleibt kein einziges Bild übrig.") }
+                if odd > 0 { warn("\(Fmt.pictures(odd)) noch ungeprüft") }
+                if favorites > 0 { warn(favorites == 1 ? "1 Favorit dabei" : "\(Fmt.n(favorites)) Favoriten dabei") }
+                if whole > 0 { warn("Bei \(whole == 1 ? "1 Gruppe" : "\(Fmt.n(whole)) Gruppen") bleibt kein Bild übrig") }
+                if !plan.probe.isEmpty, PhotosLibrary.partlyWorks == nil { probe }
             }.font(.row).lineSpacing(3).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
             HStack {
                 Spacer()
@@ -446,11 +436,13 @@ struct ConfirmDelete: View {
     }
     /// Der erste Versuch dieser Art auf diesem Mac: eine Serie allein, mit einer Zahl zum Vergleichen
     private var probe: some View {
-        let n = plan.probe.count, one = n == 1 ? "nur ein Foto" : "genau \(Fmt.n(n)) Fotos"
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(ids.count > n ? "macOS fragt diesmal zweimal" : "Vergleiche gleich die Zahl").fontWeight(.semibold)
-            Text("Lichtpult löscht zum ersten Mal nur einen Teil einer Serie und \(ids.count > n ? "beginnt mit einer einzigen" : "prüft danach das Ergebnis"). Die \(ids.count > n ? "erste " : "")Nachfrage muss **\(one)** nennen. Steht dort eine andere Zahl, brich ab, dann ist nichts gelöscht.")
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8))
+        let n = plan.probe.count, more = ids.count > n
+        return HStack(alignment: .top, spacing: 4) {
+            Text("macOS fragt gleich\(more ? " zuerst" : "") nach **\(n == 1 ? "1 Foto" : "\(Fmt.n(n)) Fotos")**.\nAndere Zahl? Dann abbrechen.").fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            InfoDot("Lichtpult löscht zum ersten Mal nur einen Teil einer Serie. Es beginnt mit einer einzigen und prüft danach, ob deine behaltenen Bilder noch da sind.\(more ? " Für den Rest fragt macOS ein zweites Mal." : "") Brichst du ab, ist nichts gelöscht.")
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8)).padding(.top, 4)
     }
-    private func warn(_ t: String) -> some View { Label(t, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Ink.grease) }
+    private func warn(_ t: String) -> some View { fact(t, "exclamationmark.triangle.fill").foregroundStyle(Ink.grease) }
+    private func fact(_ t: String, _ icon: String) -> some View { HStack(spacing: 8) { Image(systemName: icon).frame(width: 20); Text(t) }.frame(minHeight: 20) }
 }

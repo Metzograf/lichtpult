@@ -120,6 +120,9 @@ enum Snapshots {
                 for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { w.sendEvent(NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
                 try? await Task.sleep(for: .seconds(0.6))
             }
+            m.section = .series; try? await Task.sleep(for: .seconds(1)); await click(406, 66)
+            func pop() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.className.contains("Popover") } }
+            print("INFO öffnet:", pop() != nil); await shot("hell-29-info", pop); pop()?.close(); m.section = .month(m.months.max { $0.total < $1.total }!.month); try? await Task.sleep(for: .seconds(1))
             hover = first; await shot("hell-14-kachel")
             let edge = spots[first]!; print("FLÄCHE", edge)
             var steps: [AppModel.Mark?] = []; watch = { steps.append($0) }
