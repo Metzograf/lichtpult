@@ -75,7 +75,7 @@ final class KitTests: XCTestCase {
     }
 
     private struct Fake: PhotoSource {
-        let isPhotosLibrary = true; var items: [Item]
+        var isPhotosLibrary = true; var items: [Item]
         func list() async throws -> [Item] { items }
         func bytes(of id: String) -> Int64 { 1 }
         func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage { .init(image: nil, inCloud: true) }
@@ -111,5 +111,16 @@ final class KitTests: XCTestCase {
         let s = try Store(url: u), d = try s.deleted()
         XCTAssertEqual(d.count, 4); XCTAssertEqual(d.bytes, 5_000_000_007); XCTAssertEqual(d.since, Date(timeIntervalSince1970: 100))
         XCTAssertEqual(try s.vectors(.so400m, dim: 1152).count, 1); XCTAssertEqual(try s.vectors(.siglip).vector("a"), vec(1, 0))
+    }
+    func testChangedFileLosesDeletionMark() async throws {
+        let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite"))
+        var a = item("a"), b = item("b"); a.modified = Date(timeIntervalSince1970: 1); b.modified = a.modified
+        try store.save([(a, [:]), (b, [:])]); try store.setMarks(["a": "out", "b": "out"])
+        var other = a; other.modified = Date(timeIntervalSince1970: 2); other.state = .pending; other.metrics = nil
+        var same = b; same.favorite = true
+        try await PhotoScanner(source: Fake(isPhotosLibrary: false, items: [other, same]), store: store, siglip: nil, network: false).run(known: ["a": a, "b": b], withSiglip: [], gone: { _ in }, update: { _, _ in })
+        XCTAssertEqual(try store.marks(), ["b": "out"])
+        let now = try store.items().first { $0.id == "a" }
+        XCTAssertNotEqual(now?.state, .analyzed); XCTAssertEqual(now?.modified, other.modified)
     }
 }
