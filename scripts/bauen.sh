@@ -4,7 +4,7 @@
 set -e
 cd "${0:A:h}/.."
 if [[ -n "$PRUEFSTAND" ]]; then
-  FLAGS=(--scratch-path .build/pruefstand -Xswiftc -DPRUEFSTAND); BIN=.build/pruefstand/release; APP=build/pruefstand/Lichtpult.app
+  FLAGS=(--scratch-path .build/pruefstand -Xswiftc -DPRUEFSTAND); BIN=.build/pruefstand/release; KENNUNG=.pruefstand; APP=build/pruefstand/Lichtpult.app
 else
   FLAGS=(); BIN=.build/release; APP=${ZIEL:-build/Lichtpult.app}
 fi
@@ -17,13 +17,13 @@ cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>de.metzograf.lichtpult</string>
+<key>CFBundleIdentifier</key><string>de.metzograf.lichtpult$KENNUNG</string>
 <key>CFBundleName</key><string>Lichtpult</string>
 <key>CFBundleExecutable</key><string>Lichtpult</string>
 <key>CFBundleIconFile</key><string>Lichtpult</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundleDevelopmentRegion</key><string>de</string>
 <key>CFBundleLocalizations</key><array><string>de</string></array>
 <key>LSMinimumSystemVersion</key><string>26.0</string>

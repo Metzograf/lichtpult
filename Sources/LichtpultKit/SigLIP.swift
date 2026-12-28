@@ -5,18 +5,9 @@ import Foundation
 
 /// Optionales Modell für die Textsuche. Wird erst geladen, wenn man es in der App ausdrücklich bestätigt.
 public final class SigLIP: @unchecked Sendable {
-    public struct File: Sendable { public let name: String; public let bytes: Int64; let sha256: String }
-    public static let repo = "palmier-io/siglip2-base-coreml"
-    static let revision = "753b68cedb8061dde4ca3d5fb90dff1e382642a0"
-    public static let files = [
-        File(name: "ImageEncoder.mlpackage.zip", bytes: 91_700_398, sha256: "426115f240ead5faf69b073e08dd1b959d850ca5c592537cd81886992283b2fb"),
-        File(name: "TextEncoder.mlpackage.zip", bytes: 258_593_083, sha256: "48f80e35ce40a9dcdc55bef986a104d3153e1cfa78229bb45c4724f3f3427368"),
-        File(name: "tokenizer.zip", bytes: 5_460_173, sha256: "c37f2a8e8555d8561109564c4f60ee962b0072abddcfcfd599d321469d6d1ef5"),
-    ]
-    public static var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
-
     struct Failure: LocalizedError { let errorDescription: String? }
 
+    public let model: EmbeddingModel
     private let imageModel: MLModel
     private let folder: URL
     private let lock = NSLock()
@@ -26,7 +17,8 @@ public final class SigLIP: @unchecked Sendable {
         FileManager.default.fileExists(atPath: folder.appending(path: "fertig").path)
     }
 
-    public init(folder: URL) throws {
+    public init(_ model: EmbeddingModel, folder: URL) throws {
+        self.model = model
         self.folder = folder
         imageModel = try MLModel(contentsOf: folder.appending(path: "ImageEncoder.mlmodelc"))
     }
@@ -67,29 +59,60 @@ public final class SigLIP: @unchecked Sendable {
 
     // MARK: Einrichten
 
-    public static func install(into folder: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
-        let fm = FileManager.default
-        let tmp = folder.deletingLastPathComponent().appending(path: "download-\(UUID().uuidString)")
+    /// Lädt, prüft und übersetzt das Modell in einen Ordner neben dem Ziel und gibt ihn zurück.
+    /// Ein schon eingerichtetes Modell bleibt dabei unberührt, bis `activate` tauscht.
+    public static func prepare(_ model: EmbeddingModel, beside folder: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        let fm = FileManager.default, parent = folder.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        // Download, entpackte Dateien und übersetztes Modell liegen kurz nebeneinander.
+        if let free = try parent.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, free < model.bytes * 3 {
+            throw Failure(errorDescription: "Auf dem Mac ist zu wenig Platz. Zum Einrichten müssen \((model.bytes * 3).formatted(.byteCount(style: .file))) frei sein.")
+        }
+        let tmp = parent.appending(path: "download-\(UUID().uuidString)"), ready = parent.appending(path: "bereit-\(UUID().uuidString)")
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: tmp) }
         var before: Int64 = 0
-        for f in files {
-            let base = before
-            let zip = tmp.appending(path: f.name)
-            let url = URL(string: "https://huggingface.co/\(repo)/resolve/\(revision)/\(f.name)")!
-            try await Downloader(target: zip) { got in progress(Double(base + got) / Double(totalBytes)) }.run(url)
-            guard try checksum(zip) == f.sha256 else { throw Failure(errorDescription: "\(f.name) hat eine falsche Prüfsumme. Es wurde nichts eingerichtet.") }
-            try unzip(zip, to: tmp.appending(path: f.name + ".d"))
+        for f in model.files {
+            let base = before, target = tmp.appending(path: f.path)
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try await Downloader(target: target) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
+            guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: "\(f.path) hat eine falsche Prüfsumme. Es wurde nichts eingerichtet.") }
+            if f.path.hasSuffix(".zip") { try unzip(target, to: tmp.appending(path: f.path + ".d")) }
             before += f.bytes
         }
-        try? fm.removeItem(at: folder)
-        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        for n in ["ImageEncoder", "TextEncoder"] {
-            let compiled = try await MLModel.compileModel(at: find("\(n).mlpackage", in: tmp))
-            try fm.moveItem(at: compiled, to: folder.appending(path: "\(n).mlmodelc"))
+        do {
+            try fm.createDirectory(at: ready, withIntermediateDirectories: true)
+            for (package, name) in [(model.imagePackage, "ImageEncoder"), (model.textPackage, "TextEncoder")] {
+                try Task.checkCancellation()
+                let compiled = try await MLModel.compileModel(at: find(package, in: tmp))
+                try fm.moveItem(at: compiled, to: ready.appending(path: "\(name).mlmodelc"))
+            }
+            try fm.moveItem(at: find("tokenizer.json", in: tmp), to: ready.appending(path: "tokenizer.json"))
+            try SigLIP(model, folder: ready).selfTest()
+            try Task.checkCancellation()
+            try Data().write(to: ready.appending(path: "fertig"))
+        } catch { try? fm.removeItem(at: ready); throw error }
+        return ready
+    }
+
+    /// Setzt ein vorbereitetes Modell an seinen Platz.
+    public static func activate(_ ready: URL, at folder: URL) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: folder.path) { _ = try fm.replaceItemAt(folder, withItemAt: ready) } else { try fm.moveItem(at: ready, to: folder) }
+    }
+
+    /// Erst wenn das Modell Farbflächen den richtigen Wörtern zuordnet, gilt es als brauchbar.
+    public func selfTest() throws {
+        let colors: [(String, CGColor)] = [("rot", .init(srgbRed: 0.9, green: 0.05, blue: 0.05, alpha: 1)), ("grün", .init(srgbRed: 0.05, green: 0.7, blue: 0.1, alpha: 1)), ("blau", .init(srgbRed: 0.05, green: 0.15, blue: 0.9, alpha: 1))]
+        let words = try colors.map { try embed(text: "die Farbe \($0.0)") }
+        for (n, c) in colors.enumerated() {
+            let g = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            g.setFillColor(c.1); g.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+            let v = try embed(image: g.makeImage()!)
+            guard v.count == model.dimensions, words[n].count == v.count else { throw Failure(errorDescription: "Das Modell liefert Vektoren in einer unerwarteten Länge.") }
+            let scores = words.map { w in zip(w, v).reduce(Float(0)) { $0 + $1.0 * $1.1 } }
+            guard scores[n] == scores.max() else { throw Failure(errorDescription: "Das Modell hat den Selbsttest nicht bestanden und wurde nicht eingerichtet.") }
         }
-        try fm.moveItem(at: find("tokenizer.json", in: tmp), to: folder.appending(path: "tokenizer.json"))
-        try Data().write(to: folder.appending(path: "fertig"))
     }
 
     static func checksum(_ u: URL) throws -> String {

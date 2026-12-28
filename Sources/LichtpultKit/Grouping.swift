@@ -8,7 +8,7 @@ public struct PhotoGroup: Identifiable, Hashable, Sendable {
 }
 
 public enum Grouping {
-    public struct Options: Sendable {
+    public struct Options: Sendable, Equatable {
         /// Höchstabstand zwischen zwei Aufnahmen derselben Strecke
         public var gap: TimeInterval = 180
         public var seriesSimilarity: Float = 0.80

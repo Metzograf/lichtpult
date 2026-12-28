@@ -4,7 +4,7 @@ import Photos
 import SwiftUI
 
 enum Section: Hashable {
-    case overview, finding(Finding), series, duplicates, search, month(Date), tray
+    case overview, finding(Finding), series, duplicates, search, month(Date), tray, settings
 }
 
 extension Finding {
@@ -30,7 +30,7 @@ extension Finding {
         case .smudged: "Ein Schleier liegt über dem Bild, meist von einer verschmierten Linse."
         case .screenshot: "Als Bildschirmfoto gespeichert."
         case .document: "Fotografierte Belege, Zettel und Produkte. Vor dem Aussortieren kurz prüfen."
-        case .bigVideo: "Videos ab 100 MB, die größten zuerst."
+        case .bigVideo: "Die größten zuerst. Ab welcher Größe Videos hier stehen, legst du in den Einstellungen fest."
         }
     }
 }
@@ -51,8 +51,8 @@ final class AppModel {
     private(set) var marks: [String: Mark] = [:]
     private(set) var out: [String] = []
     private(set) var outBytes: Int64 = 0
-    /// Selbst gewähltes bestes Bild je Strecke
-    var chosenBest: [String: String] = [:]
+    /// Was mit Lichtpult schon gelöscht wurde
+    private(set) var deleted = Store.Deleted()
 
     var progress = ScanProgress()
     var scanning = false
@@ -68,9 +68,18 @@ final class AppModel {
     var strictness = UserDefaults.standard.object(forKey: "strenge") as? Double ?? 0.5 {
         didSet { UserDefaults.standard.set(strictness, forKey: "strenge"); derive(after: 0.15) }
     }
+    var tuning = Tuning.saved { didSet { if tuning != oldValue { tuning.save(); derive(after: 0.25) } } }
+    var judge: Judge { Judge(strictness: strictness, bigVideoBytes: tuning.bigVideo) }
     var network = UserDefaults.standard.bool(forKey: "icloud") { didSet { UserDefaults.standard.set(network, forKey: "icloud") } }
 
     var siglip: SigLIP?
+    private(set) var activeModel = EmbeddingModel.all.first { $0.id == UserDefaults.standard.string(forKey: "modell") } ?? .base
+    /// Belegter Platz je eingerichtetem Modell
+    private(set) var installed: [String: Int64] = [:]
+    private(set) var vectorCounts: [Store.VectorKind: Int] = [:]
+    private(set) var installing: String?
+    private(set) var switching = false
+    @ObservationIgnored private var installTask: Task<Void, Never>?
     var modelProgress: Double?
     var modelError: String?
     private(set) var searchable = 0
@@ -88,8 +97,12 @@ final class AppModel {
 
     struct MonthBar: Identifiable, Hashable { var month: Date; var total = 0; var bad = 0; var bytes: Int64 = 0; var id: Date { month } }
 
+    #if PRUEFSTAND
+    static let support = ProcessInfo.processInfo.environment["LICHTPULT_ABLAGE"].map { URL(fileURLWithPath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Lichtpult")
+    #else
     static let support = URL.applicationSupportDirectory.appending(path: "Lichtpult")
-    static let modelFolder = support.appending(path: "Modelle/siglip2")
+    #endif
+    static func folder(_ m: EmbeddingModel) -> URL { support.appending(path: "Modelle/\(m.folder)") }
 
     init() {
         thumbs.totalCostLimit = 400_000_000
@@ -127,17 +140,18 @@ final class AppModel {
     }
 
     private func open(_ s: any PhotoSource, db: String) {
+        databaseURL = Self.support.appending(path: "\(db).sqlite")
         guard !confirming, !deleting else { return }
         scanTask?.cancel(); deriveTask?.cancel(); deriveTask = nil; scanning = false; generation += 1
         findings = [:]; series = []; duplicates = []; months = []; scanError = nil
         source = s; phase = .ready; section = .overview
-        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; chosenBest = [:]; before = [:]; store = nil
+        items = []; byID = [:]; marks = [:]; vision = VectorIndex(); clip = VectorIndex(); undoStack = []; deleted = .init(); before = [:]; store = nil
         thumbs.removeAllObjects()
         do {
             let st = try Store(url: Self.support.appending(path: "\(db).sqlite"))
             store = st
             items = try st.items(); marks = try st.marks().compactMapValues(Mark.init)
-            vision = try st.vectors(.vision); clip = try st.vectors(.siglip)
+            vision = try st.vectors(.vision); clip = try st.vectors(activeModel.kind, dim: activeModel.dimensions); deleted = try st.deleted()
         } catch { store = nil; reindex(); scanError = error.localizedDescription; return }
         reindex(); derive(after: 0)
         let run = generation
@@ -165,6 +179,11 @@ final class AppModel {
         }
     }
     func pause() { scanTask?.cancel() }
+    /// Hält einen laufenden Scan an und wartet, bis alles gespeichert ist. Gibt zurück, ob einer lief.
+    private func stopScan() async -> Bool {
+        guard scanning, let t = scanTask else { return false }
+        t.cancel(); await t.value; return true
+    }
 
     private func absorb(_ batch: PhotoScanner.Batch, _ p: ScanProgress, _ run: Int) {
         guard run == generation else { return }
@@ -174,7 +193,7 @@ final class AppModel {
             if source?.isPhotosLibrary == false, let old = byID[i.id], old.modified != i.modified, isOut(i.id) { set([i.id: nil], undoable: false) }
             byID[i.id] = i
             if let f = v[.vision] { vision.set(i.id, f) }
-            if let c = v[.siglip] { clip.set(i.id, c) }
+            if let c = v[activeModel.kind] { clip.set(i.id, c) }
         }
         // Aus jedem Stapel nur drei zeigen, sonst rauscht der Streifen unlesbar durch.
         let fresh = stride(from: 0, to: batch.count, by: 14).map { batch[$0].0 }.filter { $0.state == .analyzed }.map(\.id)
@@ -198,8 +217,8 @@ final class AppModel {
         deriveTask = Task {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             if Task.isCancelled { return }
-            let items = items, vectors = vision, judge = Judge(strictness: strictness), full = !scanning
-            let r = await Task.detached(priority: .userInitiated) { Derived(items, vectors, judge, duplicates: full) }.value
+            let items = items, vectors = vision, judge = judge, options = tuning.options, full = !scanning
+            let r = await Task.detached(priority: .userInitiated) { Derived(items, vectors, judge, options, duplicates: full) }.value
             if Task.isCancelled { return }
             findings = r.findings; series = r.series; months = r.months
             if full { duplicates = r.duplicates }
@@ -243,12 +262,29 @@ final class AppModel {
 
     // MARK: Strecken
 
-    func best(_ g: PhotoGroup) -> String { chosenBest[g.id].flatMap { g.ids.contains($0) ? $0 : nil } ?? g.best }
-    func keepOnlyBest(_ g: PhotoGroup) {
-        let b = best(g)
-        if isOut(b) { set([b: nil]) }
-        putOut(g.ids.filter { $0 != b })
+    private func chosen(_ g: PhotoGroup) -> [String] { g.ids.filter { marks[$0] == .keep || (byID[$0]?.favorite == true && !isOut($0)) } }
+    /// Was aus einer Gruppe bleibt: alles ausdrücklich Behaltene samt Favoriten. Solange nichts gewählt ist, das beste noch offene Bild.
+    func keepers(_ g: PhotoGroup) -> Set<String> {
+        let c = chosen(g)
+        if !c.isEmpty { return Set(c) }
+        if !isOut(g.best) { return [g.best] }
+        let open = g.ids.filter { !isOut($0) }.compactMap { byID[$0] }
+        return Set(open.max { Judge.quality($0) < Judge.quality($1) }.map { [$0.id] } ?? [])
     }
+    func surplus(_ g: PhotoGroup) -> [String] { let k = keepers(g); return g.ids.filter { !k.contains($0) } }
+    /// Beliebig viele Bilder einer Gruppe behalten. Der Vorschlag bleibt dabei erhalten, bis man ihn selbst abwählt.
+    func toggleKeep(_ id: String, in g: PhotoGroup) {
+        let now = keepers(g)
+        if now.contains(id) {
+            guard now.count > 1, marks[id] == .keep else { return }
+            set([id: nil])
+        } else {
+            var c: [String: Mark?] = [id: .keep]
+            if chosen(g).isEmpty { for s in now { c[s] = .keep } }
+            set(c)
+        }
+    }
+    func canRelease(_ id: String, in g: PhotoGroup) -> Bool { marks[id] == .keep && keepers(g).count > 1 }
 
     // MARK: Löschen (einziger Aufrufer ist der Bestätigungsdialog)
 
@@ -277,12 +313,12 @@ final class AppModel {
         guard let source, let store, !ids.isEmpty, !deleting else { return }
         deleting = true
         // Ein laufender Scan könnte gelöschte Bilder wieder eintragen. Erst anhalten, danach fortsetzen.
-        let resume = scanning
-        if let t = scanTask, resume { t.cancel(); await t.value }
+        let resume = await stopScan()
         let size = bytes(ids)
         do {
             try await source.moveToTrash(ids)
             do { try store.forget(ids) } catch { scanError = error.localizedDescription }
+            do { try store.logDeletion(count: ids.count, bytes: size); deleted = try store.deleted() } catch { scanError = error.localizedDescription }
             undoStack = []
             dropped(ids)
             notice = "\(Fmt.pictures(ids.count)) gelöscht, \(Fmt.bytes(size))"
@@ -315,18 +351,77 @@ final class AppModel {
         }.value
     }
 
-    func loadModel() async {
-        guard siglip == nil, SigLIP.isInstalled(in: Self.modelFolder) else { return }
-        let f = Self.modelFolder
-        do { siglip = try await Task.detached { try SigLIP(folder: f) }.value } catch { modelError = error.localizedDescription }
+    // MARK: Modell
+
+    @ObservationIgnored private var databaseURL: URL?
+    var visionCount: Int { vectorCounts[.vision] ?? 0 }
+    var databaseBytes: Int64 {
+        guard let u = databaseURL else { return 0 }
+        return ["", "-wal"].reduce(0) { $0 + Int64((try? URL(fileURLWithPath: u.path + $1).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
     }
-    func installModel() async {
-        modelProgress = 0; modelError = nil
+
+    func refreshModelFacts() {
+        installed = [:]
+        for m in EmbeddingModel.all where SigLIP.isInstalled(in: Self.folder(m)) {
+            let e = FileManager.default.enumerator(at: Self.folder(m), includingPropertiesForKeys: [.fileSizeKey]); var n: Int64 = 0
+            while let u = e?.nextObject() as? URL { n += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+            installed[m.id] = n
+        }
+        do { vectorCounts = try store?.vectorCounts() ?? [:] } catch { scanError = error.localizedDescription }
+    }
+
+    func loadModel() async {
+        let m = activeModel, f = Self.folder(m)
+        guard siglip == nil, SigLIP.isInstalled(in: f) else { return }
         do {
-            try FileManager.default.createDirectory(at: Self.modelFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try await SigLIP.install(into: Self.modelFolder) { p in Task { @MainActor [weak self] in self?.modelProgress = p } }
-            await loadModel(); modelProgress = nil; scan()
-        } catch { modelError = error.localizedDescription; modelProgress = nil }
+            let s = try await Task.detached { try SigLIP(m, folder: f) }.value
+            if activeModel == m { siglip = s; modelError = nil }
+        } catch { modelError = error.localizedDescription }
+    }
+
+    /// Wechselt das Modell. Die Vektoren des bisherigen bleiben in der Datenbank liegen.
+    func use(_ m: EmbeddingModel) async {
+        guard !switching, !deleting else { return }
+        switching = true; defer { switching = false; refreshModelFacts() }
+        _ = await stopScan()
+        if activeModel != m {
+            do { clip = try store?.vectors(m.kind, dim: m.dimensions) ?? VectorIndex(dim: m.dimensions) } catch { modelError = error.localizedDescription; scan(); return }
+            activeModel = m; siglip = nil; searchable = clip.count
+            UserDefaults.standard.set(m.id, forKey: "modell")
+        }
+        await loadModel(); scan()
+    }
+
+    func install(_ m: EmbeddingModel) {
+        guard installing == nil, !switching else { return }
+        installing = m.id; modelProgress = 0; modelError = nil
+        installTask = Task {
+            defer { installing = nil; modelProgress = nil; installTask = nil; refreshModelFacts() }
+            do {
+                let ready = try await SigLIP.prepare(m, beside: Self.folder(m)) { p in Task { @MainActor [weak self] in if self?.installing == m.id { self?.modelProgress = p } } }
+                if activeModel == m { _ = await stopScan(); siglip = nil }
+                do { try SigLIP.activate(ready, at: Self.folder(m)) } catch { try? FileManager.default.removeItem(at: ready); throw error }
+                notice = "\(m.title) ist eingerichtet"
+                if activeModel == m || siglip == nil { await use(m) }
+            } catch {
+                if !Task.isCancelled { modelError = error.localizedDescription }
+                if siglip == nil { await loadModel(); scan() }
+            }
+        }
+    }
+    func cancelInstall() { installTask?.cancel() }
+
+    /// Entfernt nur die Modelldateien. Vektoren und Auswertungen bleiben.
+    func removeModel(_ m: EmbeddingModel) async {
+        guard installing == nil, !switching else { return }
+        switching = true; defer { switching = false; refreshModelFacts() }
+        let resume = activeModel == m ? await stopScan() : false
+        do {
+            if activeModel == m { siglip = nil }
+            try FileManager.default.removeItem(at: Self.folder(m))
+            notice = "\(m.title) gelöscht"
+        } catch { modelError = error.localizedDescription; await loadModel() }
+        if resume { scan() }
     }
 
     // MARK: Bilder
@@ -362,7 +457,7 @@ struct Derived: Sendable {
     var series: [PhotoGroup] = [], duplicates: [PhotoGroup] = []
     var months: [AppModel.MonthBar] = []
 
-    init(_ items: [Item], _ vectors: VectorIndex, _ judge: Judge, duplicates full: Bool) {
+    init(_ items: [Item], _ vectors: VectorIndex, _ judge: Judge, _ options: Grouping.Options, duplicates full: Bool) {
         var f: [Finding: [Item]] = [:], m: [Date: AppModel.MonthBar] = [:]
         let cal = Calendar.current
         for i in items {
@@ -384,7 +479,7 @@ struct Derived: Sendable {
             }.map(\.id)
         }
         months = m.values.sorted { $0.month < $1.month }
-        series = Grouping.series(items, vectors)
-        if full { duplicates = Grouping.duplicates(items, vectors, series: series, judge: judge) }
+        series = Grouping.series(items, vectors, options)
+        if full { duplicates = Grouping.duplicates(items, vectors, series: series, judge: judge, options) }
     }
 }

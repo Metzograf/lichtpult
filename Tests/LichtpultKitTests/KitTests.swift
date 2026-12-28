@@ -92,4 +92,24 @@ final class KitTests: XCTestCase {
         try await scan(Array(all.prefix(20))); XCTAssertEqual(try store.items().count, 200); XCTAssertEqual(try store.marks()["199"], "out")
         try await scan(Array(all.prefix(195))); XCTAssertEqual(try store.items().count, 195)
     }
+    func testFailedReloadKeepsExistingResults() async throws {
+        let store = try Store(url: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite"))
+        let old = item("a"); try store.save([(old, [.vision: vec(1, 0), .siglip: vec(0, 1)])]); try store.setMarks(["a": "keep"])
+        var changed = item("a", fav: true); changed.modified = Date(); changed.metrics = nil; changed.state = .pending
+        try await PhotoScanner(source: Fake(items: [changed]), store: store, siglip: nil, network: true).run(known: ["a": old], withSiglip: [], gone: { _ in XCTFail() }, update: { _, _ in })
+        let now = try store.items()[0]
+        XCTAssertEqual(now.state, .analyzed); XCTAssertEqual(now.metrics, old.metrics); XCTAssertTrue(now.favorite)
+        XCTAssertEqual(try store.vectorCounts(), [.vision: 1, .siglip: 1]); XCTAssertEqual(try store.marks(), ["a": "keep"])
+    }
+    func testDeletionLogAndSeparateVectorsPerModel() throws {
+        let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
+        do {
+            let s = try Store(url: u); XCTAssertEqual(try s.deleted(), .init())
+            try s.logDeletion(count: 3, bytes: 5_000_000_000, at: Date(timeIntervalSince1970: 100)); try s.logDeletion(count: 1, bytes: 7)
+            try s.save([(item("a"), [.siglip: vec(1, 0), .so400m: [Float](repeating: 0.5, count: 1152)])])
+        }
+        let s = try Store(url: u), d = try s.deleted()
+        XCTAssertEqual(d.count, 4); XCTAssertEqual(d.bytes, 5_000_000_007); XCTAssertEqual(d.since, Date(timeIntervalSince1970: 100))
+        XCTAssertEqual(try s.vectors(.so400m, dim: 1152).count, 1); XCTAssertEqual(try s.vectors(.siglip).vector("a"), vec(1, 0))
+    }
 }

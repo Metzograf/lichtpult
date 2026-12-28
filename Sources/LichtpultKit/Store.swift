@@ -3,7 +3,7 @@ import SQLite3
 
 /// Lokale Datenbank: Messwerte, Vektoren und deine Markierungen. Bilder selbst werden nie kopiert.
 public final class Store: @unchecked Sendable {
-    public enum VectorKind: String, Sendable { case vision, siglip }
+    public enum VectorKind: String, Sendable { case vision, siglip, so400m = "siglip-so400m" }
     struct Failure: LocalizedError { let errorDescription: String? }
 
     private var db: OpaquePointer?
@@ -18,6 +18,7 @@ public final class Store: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, data BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS vectors(id TEXT, kind TEXT, data BLOB NOT NULL, PRIMARY KEY(id, kind));
         CREATE TABLE IF NOT EXISTS marks(id TEXT PRIMARY KEY, mark TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS deletions(at REAL NOT NULL, count INTEGER NOT NULL, bytes INTEGER NOT NULL);
         """)
     }
     deinit { sqlite3_close_v2(db) }
@@ -73,13 +74,20 @@ public final class Store: @unchecked Sendable {
         }
     }
 
-    public func vectors(_ kind: VectorKind) throws -> VectorIndex {
+    public func vectors(_ kind: VectorKind, dim: Int = 768) throws -> VectorIndex {
         lock.lock(); defer { lock.unlock() }
-        var index = VectorIndex()
+        var index = VectorIndex(dim: dim)
         try run("SELECT id, data FROM vectors WHERE kind=?", { self.text($0, 1, kind.rawValue) }, row: { s in
             index.set(String(cString: sqlite3_column_text(s, 0)), self.column(s, 1).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) })
         })
         return index
+    }
+
+    public func vectorCounts() throws -> [VectorKind: Int] {
+        lock.lock(); defer { lock.unlock() }
+        var out: [VectorKind: Int] = [:]
+        try run("SELECT kind, COUNT(*) FROM vectors GROUP BY kind", row: { s in if let k = VectorKind(rawValue: String(cString: sqlite3_column_text(s, 0))) { out[k] = Int(sqlite3_column_int64(s, 1)) } })
+        return out
     }
 
     /// Entfernt nur Einträge aus dieser Datenbank, niemals Bilder.
@@ -87,6 +95,23 @@ public final class Store: @unchecked Sendable {
         try transaction {
             for id in ids { for t in ["items", "vectors", "marks"] { try run("DELETE FROM \(t) WHERE id=?", { self.text($0, 1, id) }) } }
         }
+    }
+
+    public struct Deleted: Equatable, Sendable { public var count = 0; public var bytes: Int64 = 0; public var since: Date?; public init() {} }
+
+    /// Nur für die Bilanz. Wird nach jedem erfolgreichen Löschen geschrieben.
+    public func logDeletion(count: Int, bytes: Int64, at: Date = Date()) throws {
+        lock.lock(); defer { lock.unlock() }
+        try run("INSERT INTO deletions VALUES(?,?,?)", { sqlite3_bind_double($0, 1, at.timeIntervalSince1970); sqlite3_bind_int64($0, 2, Int64(count)); sqlite3_bind_int64($0, 3, bytes) })
+    }
+    public func deleted() throws -> Deleted {
+        lock.lock(); defer { lock.unlock() }
+        var d = Deleted()
+        try run("SELECT COALESCE(SUM(count),0), COALESCE(SUM(bytes),0), MIN(at) FROM deletions", row: { s in
+            d.count = Int(sqlite3_column_int64(s, 0)); d.bytes = sqlite3_column_int64(s, 1)
+            if d.count > 0 { d.since = Date(timeIntervalSince1970: sqlite3_column_double(s, 2)) }
+        })
+        return d
     }
 
     public func marks() throws -> [String: String] {

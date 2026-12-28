@@ -7,7 +7,7 @@ import LichtpultKit
 import UniformTypeIdentifiers
 
 let args = CommandLine.arguments
-guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>"); exit(2) }
+guard args.count >= 3, ["last", "erzeugen", "messen", "modell", "suche", "bestand"].contains(args[1]) else { print("lichtpult-werkbank erzeugen|messen|modell|suche <Ordner>, bestand <Kopie der Datenbank>"); exit(2) }
 let folder = URL(fileURLWithPath: args[2])
 let ctx = CIContext()
 
@@ -34,17 +34,27 @@ if args[1] == "last" {
     t = Date(); _ = Grouping.duplicates(items, v, series: s, judge: Judge()); print("Duplikate", Date().timeIntervalSince(t), "s")
     t = Date(); _ = v.nearest(to: v.vector("5")!, limit: 200); print("Suche", Date().timeIntervalSince(t), "s")
 } else if args[1] == "modell" {
-    try FileManager.default.createDirectory(at: modelFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try await SigLIP.install(into: modelFolder) { _ in }
+    try SigLIP.activate(await SigLIP.prepare(.base, beside: modelFolder) { _ in }, at: modelFolder)
     print("Eingerichtet und geprüft:", modelFolder.path)
 } else if args[1] == "suche" {
-    let model = try SigLIP(folder: modelFolder), lib = FolderLibrary(root: folder)
+    let model = try SigLIP(.base, folder: modelFolder); try model.selfTest(); let lib = FolderLibrary(root: folder)
     var index = VectorIndex()
     for i in try await lib.list() where i.name.hasPrefix("ok_") {
         if let c = await lib.image(i.id, edge: 512, network: false).image { index.set(i.name, try model.embed(image: c)) }
     }
     for q in args.dropFirst(3) {
         print(q, "=>", index.nearest(to: try model.embed(text: q), limit: 3).map { "\($0.id) \(String(format: "%.3f", $0.score))" })
+    }
+} else if args[1] == "bestand" {
+    // Öffnet eine KOPIE der Datenbank mit dem aktuellen Code und zählt nach. Nie die echte Datei angeben.
+    guard !folder.path.hasPrefix(URL.applicationSupportDirectory.path) else { print("Bitte eine Kopie angeben."); exit(2) }
+    let s = try Store(url: folder), items = try s.items(), v = try s.vectors(.vision), t = Date()
+    print("Objekte", items.count, "ausgewertet", items.count { $0.state == .analyzed }, "Vektoren", try s.vectorCounts().map { "\($0.rawValue) \($1)" }.sorted(), "Marken", try s.marks().count, "Bilanz", try s.deleted().count)
+    let g = Grouping.series(items, v), t1 = Date(), d = Grouping.duplicates(items, v, series: g, judge: Judge())
+    print("Strecken", g.count, "in", t1.timeIntervalSince(t), "s, Duplikate", d.count, "in", Date().timeIntervalSince(t1), "s")
+    for (gap, sim) in [(30.0, Float(0.80)), (1800, 0.80), (180, 0.60), (180, 0.95)] {
+        var o = Grouping.Options(); o.gap = gap; o.seriesSimilarity = sim
+        let g = Grouping.series(items, v, o); print("Abstand \(Int(gap)) s, Ähnlichkeit \(sim):", g.count, "Strecken,", g.reduce(0) { $0 + $1.ids.count }, "Bilder")
     }
 } else if args[1] == "erzeugen" {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

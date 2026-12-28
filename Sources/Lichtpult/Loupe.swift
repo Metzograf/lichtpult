@@ -75,12 +75,12 @@ struct LoupeView: View {
                     Button { model.keep(item.id) } label: { wide(model.marks[item.id] == .keep ? "Behalten, geschützt" : "Behalten", "K") }.buttonStyle(PultButton()).help("Geschützte Bilder werden bei Sammelaktionen übersprungen")
                 }.padding(.top, 20)
 
-                if let f = Judge(strictness: model.strictness).finding(for: item) {
+                if let f = model.judge.finding(for: item) {
                     VStack(alignment: .leading, spacing: 4) { Text(f.title).font(.rowStrong); Text(f.hint).font(.row).foregroundStyle(Ink.muted).lineSpacing(2) }.padding(.top, 24)
                 }
                 if let m = item.metrics, item.kind == .photo {
                     VStack(spacing: 13) {
-                        meter("Schärfe", Double(1 - min(1, Judge.blurScore(m))), 1 - Double(Judge(strictness: model.strictness).blurLimit))
+                        meter("Schärfe", Double(1 - min(1, Judge.blurScore(m))), 1 - Double(model.judge.blurLimit))
                         meter("Helligkeit", Double(m.mean), nil)
                         meter("Bildwirkung", Double(m.aesthetic + 1) / 2, nil)
                         if m.faces > 0 { meter(m.faces == 1 ? "Gesicht" : "\(m.faces) Gesichter", Double(m.faceQuality), nil) }

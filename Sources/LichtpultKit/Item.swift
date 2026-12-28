@@ -62,7 +62,7 @@ public struct Judge: Sendable {
     /// 0 = nur eindeutige Fälle, 1 = auch Grenzfälle
     public var strictness: Double
     public var bigVideoBytes: Int64 = 100_000_000
-    public init(strictness: Double = 0.5) { self.strictness = strictness }
+    public init(strictness: Double = 0.5, bigVideoBytes: Int64 = 100_000_000) { self.strictness = strictness; self.bigVideoBytes = bigVideoBytes }
 
     public var blurLimit: Float { Float(0.72 - 0.20 * strictness) }
 

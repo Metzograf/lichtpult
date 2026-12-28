@@ -13,6 +13,7 @@ struct LichtpultApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
         .commands {
+            CommandGroup(replacing: .appSettings) { Button("Einstellungen …") { model.loupeID = nil; model.section = .settings }.keyboardShortcut(",").disabled(model.phase != .ready) }
             CommandGroup(replacing: .undoRedo) { Button("Markierung rückgängig") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo) }
             CommandGroup(replacing: .newItem) {
                 Button("Ordner öffnen …") { model.chooseFolder() }.keyboardShortcut("o")
@@ -58,6 +59,7 @@ struct RootView: View {
         case .search: SearchView()
         case .month(let d): MonthView(month: d).id(d)
         case .tray: TrayView()
+        case .settings: SettingsView()
         }
     }
 }

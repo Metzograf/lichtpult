@@ -7,7 +7,7 @@ struct Overview: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let defects = Finding.allCases.filter(\.isDefect).flatMap { model.findings[$0] ?? [] }
-        let extra = model.series.flatMap { g in g.ids.filter { $0 != model.best(g) } } + model.duplicates.flatMap(\.rest)
+        let extra = (model.series + model.duplicates).flatMap(model.surplus)
         let all = Array(Set(defects + extra))
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -200,11 +200,11 @@ struct GroupsView: View {
     @AppStorage("fertigeAusblenden") private var hideDone = false
     var body: some View {
         let all = kind == .series ? model.series : model.duplicates
-        let groups = hideDone ? all.filter { g in g.ids.count { !model.isOut($0) } > 1 } : all
-        let rest = all.flatMap { g in g.ids.filter { $0 != model.best(g) } }
+        let groups = hideDone ? all.filter { !model.surplus($0).allSatisfy(model.isOut) } : all
+        let rest = all.flatMap(model.surplus)
         VStack(spacing: 0) {
             PageHead(title: kind == .series ? "Strecken" : "Duplikate",
-                     note: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert. Gelb umrandet ist der Vorschlag zum Behalten." : "Fast identische Bilder aus verschiedenen Zeiten. Gelb umrandet ist der Vorschlag zum Behalten.")
+                     note: (kind == .series ? "Dieselbe Szene, kurz hintereinander fotografiert. Gelb umrandete Bilder bleiben, du kannst beliebig viele auswählen." : "Fast identische Bilder aus verschiedenen Zeiten. Gelb umrandete Bilder bleiben, du kannst beliebig viele auswählen.")
                         + "\n\(Fmt.pictures(rest.count)) überzählig, \(Fmt.bytes(model.bytes(rest)))") {
                 Toggle("Fertige ausblenden", isOn: $hideDone).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
             }
@@ -218,14 +218,14 @@ private struct GroupRow: View {
     @Environment(AppModel.self) private var model
     let group: PhotoGroup
     var body: some View {
-        let best = model.best(group), items = group.ids.compactMap { model.byID[$0] }
-        let rest = group.ids.filter { $0 != best }, done = rest.allSatisfy { model.isOut($0) }
+        let kept = model.keepers(group), items = group.ids.compactMap { model.byID[$0] }
+        let rest = group.ids.filter { !kept.contains($0) }, open = rest.filter { !model.isOut($0) }
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(when(items)).font(.system(size: 14, weight: .semibold))
-                Text("\(Fmt.pictures(items.count)), \(Fmt.bytes(model.bytes(rest))) überzählig").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
+                Text("\(Fmt.pictures(items.count)), \(kept.count == 1 ? "1 bleibt" : "\(kept.count) bleiben"), \(Fmt.bytes(model.bytes(rest))) überzählig").font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
-                Button(done ? "Erledigt" : "Nur das beste behalten") { model.keepOnlyBest(group) }.buttonStyle(PultButton()).disabled(done)
+                Button(rest.isEmpty ? "Alle bleiben" : open.isEmpty ? "Erledigt" : "\(open.count) \(open.count == 1 ? "übriges" : "übrige") in die Ablage") { model.putOut(open) }.buttonStyle(PultButton()).monospacedDigit().disabled(open.isEmpty)
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 16) {
@@ -233,10 +233,14 @@ private struct GroupRow: View {
                         VStack(spacing: 8) {
                             Frame(id: i.id, list: group.ids)
                                 .frame(width: 190 * ratio(i), height: 190)
-                                .overlay { Drawn(shape: GreaseRing(seed: group.id), on: i.id == best, color: Ink.ochre, width: 4.5).padding(-6) }
+                                .overlay { Drawn(shape: GreaseRing(seed: group.id), on: kept.contains(i.id), color: Ink.ochre, width: 4.5).padding(-6) }
                                 .onTapGesture { model.toggle(i.id) }
-                            if i.id == best { Text("Behalten").font(.system(size: 11.5, weight: .semibold)) }
-                            else { Button("Dieses behalten") { model.chosenBest[group.id] = i.id; if model.isOut(i.id) { model.toggle(i.id) } }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }
+                            if kept.contains(i.id) {
+                                HStack(spacing: 8) {
+                                    Text("Bleibt").font(.system(size: 11.5, weight: .semibold))
+                                    if model.canRelease(i.id, in: group) { Button("Doch nicht") { model.toggleKeep(i.id, in: group) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }
+                                }
+                            } else { Button(kept.isEmpty ? "Behalten" : "Auch behalten") { model.toggleKeep(i.id, in: group) }.buttonStyle(.plain).font(.note).foregroundStyle(Ink.accent) }
                         }
                     }
                 }.padding(.horizontal, 32).padding(.vertical, 10)
@@ -297,10 +301,10 @@ struct SearchView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Für die Suche in eigenen Worten braucht Lichtpult das Modell SigLIP 2 von Google. Es wird einmal geladen und arbeitet danach ohne Internet.").font(.system(size: 14)).lineSpacing(4)
-                    Text("Drei Dateien, zusammen \(Fmt.bytes(SigLIP.totalBytes)), von huggingface.co/\(SigLIP.repo). Lizenz: Apache 2.0.").font(.row).foregroundStyle(Ink.muted)
+                    Text("Für die Suche in eigenen Worten braucht Lichtpult das Modell \(model.activeModel.title) von Google. Es wird einmal geladen und arbeitet danach ohne Internet.").font(.system(size: 14)).lineSpacing(4)
+                    Text("\(Fmt.bytes(model.activeModel.bytes)) von huggingface.co/\(model.activeModel.repo). Lizenz: Apache 2.0. Andere Modelle findest du in den Einstellungen.").font(.row).foregroundStyle(Ink.muted)
                     if let p = model.modelProgress { ProgressView(value: p) { Text(p < 0.999 ? "\(Int(p * 100)) % geladen" : "Wird eingerichtet").font(.note).monospacedDigit() } }
-                    else { Button("Modell laden, \(Fmt.bytes(SigLIP.totalBytes))") { Task { await model.installModel() } }.buttonStyle(PultButton(role: .primary)) }
+                    else { Button("Modell laden, \(Fmt.bytes(model.activeModel.bytes))") { model.install(model.activeModel) }.buttonStyle(PultButton(role: .primary)) }
                     if let e = model.modelError { Text(e).font(.row).foregroundStyle(Ink.grease) }
                 }.frame(maxWidth: 520, alignment: .leading).padding(.horizontal, 32).padding(.top, 16)
                 Spacer()
@@ -316,7 +320,7 @@ struct TrayView: View {
     var body: some View {
         let ids = model.out
         VStack(spacing: 0) {
-            PageHead(title: "Ablage", note: ids.isEmpty ? "Hier sammelst du, was wegkann." : "\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.outBytes)). Noch ist nichts gelöscht. Ein Klick holt ein Bild zurück.") {
+            PageHead(title: "Ablage", note: ids.isEmpty ? "Hier sammelst du, was wegkann." : "\(Fmt.pictures(ids.count)), \(Fmt.bytes(model.outBytes)). Noch ist davon nichts gelöscht. Ein Klick holt ein Bild zurück.") {
                 if !ids.isEmpty {
                     Button("Alle zurücklegen") { model.clearTray() }.buttonStyle(PultButton())
                     Button("Löschen …") { Task { await model.askDelete() } }.buttonStyle(PultButton(role: .danger))
@@ -324,6 +328,11 @@ struct TrayView: View {
             }
             if ids.isEmpty { Empty(title: "Die Ablage ist leer", text: "Klick in einer Kategorie auf ein Bild oder drück X, um es hierher zu legen.") }
             else { ContactSheet(ids: ids) }
+            if let since = model.deleted.since {
+                Text("Seit \(Fmt.day(since)) gelöscht: \(Fmt.n(model.deleted.count)) \(model.deleted.count == 1 ? "Objekt" : "Objekte"), \(Fmt.bytes(model.deleted.bytes))")
+                    .font(.note).foregroundStyle(Ink.muted).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 32).padding(.vertical, 12)
+                    .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
+            }
         }
     }
 }

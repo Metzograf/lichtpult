@@ -38,16 +38,19 @@ public struct PhotoScanner: Sendable {
         }
         var p = ScanProgress(); p.total = listed.count; p.done = listed.count - todo.count
         await update([], p)
+        let haveVector = withSiglip
+        @Sendable func work(_ i: Item) async -> (Item, [Store.VectorKind: [Float]]) { await analyze(i, known: known[i.id], embedded: haveVector.contains(i.id)) }
         let start = Date(); var processed = 0
         var batch: Batch = []
 
         try await withThrowingTaskGroup(of: (Item, [Store.VectorKind: [Float]]).self) { group in
             var it = todo.makeIterator()
-            for _ in 0..<6 { if let n = it.next() { group.addTask { await analyze(n) } } }
+            for _ in 0..<6 { if let n = it.next() { group.addTask { await work(n) } } }
             while let r = try await group.next() {
-                try Task.checkCancellation()
+                // Beim Anhalten geht nichts verloren, was schon ausgewertet ist.
+                if Task.isCancelled { if !batch.isEmpty { try store.save(batch) }; throw CancellationError() }
                 batch.append(r); processed += 1; p.done += 1
-                if let n = it.next() { group.addTask { await analyze(n) } }
+                if let n = it.next() { group.addTask { await work(n) } }
                 if batch.count >= 40 {
                     try store.save(batch)
                     p.perSecond = Double(processed) / max(0.1, Date().timeIntervalSince(start))
@@ -59,16 +62,25 @@ public struct PhotoScanner: Sendable {
         await update(batch, p)
     }
 
-    func analyze(_ input: Item) async -> (Item, [Store.VectorKind: [Float]]) {
+    /// Vorhandene Ergebnisse werden nur durch bessere ersetzt: Lässt sich ein Bild gerade nicht laden, bleibt der alte Stand.
+    func analyze(_ input: Item, known: Item?, embedded: Bool) async -> (Item, [Store.VectorKind: [Float]]) {
         var item = input
+        var old = known?.state == .analyzed ? known : nil
+        old?.favorite = input.favorite
+        if let old, old.modified == input.modified, !(old.needsBetterPreview && network) {
+            // Das Bild ist unverändert ausgewertet, es fehlt höchstens der Vektor des gewählten Modells.
+            guard let siglip, !embedded, let cg = await source.image(item.id, edge: Quality.workingEdge, network: network).image,
+                  let e = try? siglip.embed(image: cg) else { return (old, [:]) }
+            return (old, [siglip.model.kind: e])
+        }
         if item.bytes == 0 { item.bytes = source.bytes(of: item.id) }
         let loaded = await source.image(item.id, edge: Quality.workingEdge, network: network)
-        guard let cg = loaded.image else { item.state = loaded.inCloud ? .cloudOnly : .failed; return (item, [:]) }
-        guard let out = await VisionAnalyzer.analyze(cg, isVideo: item.kind == .video) else { item.state = .failed; return (item, [:]) }
+        guard let cg = loaded.image else { if let old { return (old, [:]) }; item.state = loaded.inCloud ? .cloudOnly : .failed; return (item, [:]) }
+        guard let out = await VisionAnalyzer.analyze(cg, isVideo: item.kind == .video) else { if let old { return (old, [:]) }; item.state = .failed; return (item, [:]) }
         item.metrics = out.metrics; item.state = .analyzed
         var v: [Store.VectorKind: [Float]] = [:]
         if let f = out.featurePrint { v[.vision] = f }
-        if let s = siglip, let e = try? s.embed(image: cg) { v[.siglip] = e }
+        if let s = siglip, let e = try? s.embed(image: cg) { v[s.model.kind] = e }
         return (item, v)
     }
 }

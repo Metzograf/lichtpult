@@ -40,7 +40,15 @@ enum Snapshots {
             m.section = .finding(.blurred); await shot("\(look)-2-unscharf")
             for id in (m.findings[.blurred] ?? []).prefix(4) where !m.isOut(id) { m.toggle(id) }
             await shot("\(look)-3-markiert")
-            if let g = m.series.first { m.section = .series; m.keepOnlyBest(g) }
+            if let g = m.series.first(where: { $0.ids.count > 3 }) {
+                m.section = .series
+                let first = m.keepers(g), extra = g.ids.filter { !first.contains($0) }.prefix(2)
+                for id in extra { m.toggleKeep(id, in: g) }
+                print("MEHRERE BEHALTEN:", m.keepers(g) == first.union(extra), m.keepers(g).count)
+                m.putOut(m.surplus(g))
+                print("REST IN ABLAGE:", m.surplus(g).allSatisfy(m.isOut), "Behaltene frei:", !m.keepers(g).contains(where: m.isOut))
+                m.toggleKeep(extra[0], in: g); print("ABWÄHLEN:", !m.keepers(g).contains(extra[0])); m.toggleKeep(extra[0], in: g)
+            }
             await shot("\(look)-4-strecken")
             m.section = .tray; await shot("\(look)-5-ablage")
             await m.askDelete(); await shot("\(look)-6-dialog", { w.attachedSheet }); m.confirming = false
@@ -48,7 +56,23 @@ enum Snapshots {
             if let id = m.findings[.blurred]?.last { m.show(id, in: m.findings[.blurred]!) }
             await shot("\(look)-7-lupe"); m.loupeID = nil
             _ = await m.search("Vogel"); query = "Vogel"; m.section = .search; await shot("\(look)-8-suche")
+            m.loupeID = nil; m.section = .settings; await shot("\(look)-9-einstellungen")
             m.clearTray()
+        }
+        let t0 = m.tuning, s0 = m.series.count; m.tuning.series = 0.95; m.tuning.gap = 30; try? await Task.sleep(for: .seconds(1.5))
+        print("PARAMETER wirken:", s0, "->", m.series.count); m.tuning = t0; try? await Task.sleep(for: .seconds(1.5)); print("zurück:", m.series.count)
+        if env["LICHTPULT_ABLAGE"] != nil {   // nur mit eigener Ablage, nie am echten Modell
+            let b = m.activeModel, n = m.vectorCounts[b.kind] ?? 0, k = m.items.count
+            await m.use(.large); print("WECHSEL:", m.activeModel.title, "durchsuchbar", m.searchable, "Objekte", m.items.count == k)
+            await m.use(b); while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
+            print("ZURÜCK:", m.activeModel.title, "durchsuchbar", m.searchable, "von", n)
+            await m.removeModel(b); print("MODELL WEG:", m.installed[b.id] == nil, "Vektoren", m.vectorCounts[b.kind] ?? 0, "von", n, m.modelError ?? "")
+            await shot("modell-geloescht")
+            if env["LICHTPULT_LADEN_ECHT"] != nil {
+                m.install(b); try? await Task.sleep(for: .seconds(2)); await shot("modell-laedt")
+                while m.installing != nil { try? await Task.sleep(for: .seconds(0.3)) }
+                let r = await m.search("Eule"); print("NEU INSTALLIERT:", m.installed[b.id] != nil, m.modelError ?? "", "Suche:", r.first ?? "-")
+            }
         }
         // Löschweg einmal echt durchspielen, nur im Testordner.
         // Die Markerdatei legt nur die Werkbank an. Ohne sie wird nichts gelöscht.
@@ -56,7 +80,7 @@ enum Snapshots {
         if FileManager.default.fileExists(atPath: root + "/.lichtpult-testordner"), let id = m.findings[.black]?.first, id.hasPrefix(root + "/") {
             m.keep(id); m.toggle(id); m.toggle(id); print("BEHALTEN bleibt:", m.marks[id] == .keep); m.toggle(id); let n = m.items.count
             await m.deleteConfirmed([id])
-            print("LÖSCHTEST", m.notice ?? "-", "Datei weg:", !FileManager.default.fileExists(atPath: id), "Bestand:", n, "->", m.items.count, "Ablage:", m.out.count)
+            print("LÖSCHTEST", m.notice ?? "-", "Datei weg:", !FileManager.default.fileExists(atPath: id), "Bestand:", n, "->", m.items.count, "Ablage:", m.out.count, "Bilanz:", m.deleted.count, m.deleted.bytes); await shot("bilanz")
         }
         NSApp.terminate(nil)
     }

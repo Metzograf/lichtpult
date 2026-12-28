@@ -5,7 +5,14 @@ struct Sidebar: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Lichtpult").font(.system(size: 15, weight: .bold).width(.expanded)).padding(.leading, 20).padding(.top, 14).padding(.bottom, 16)
+            HStack {
+                Text("Lichtpult").font(.system(size: 15, weight: .bold).width(.expanded))
+                Spacer()
+                Button { model.section = .settings } label: {
+                    Image(systemName: "gearshape").font(.system(size: 13.5)).foregroundStyle(model.section == .settings ? Ink.accent : Ink.muted)
+                        .frame(width: 28, height: 28).background(model.section == .settings ? Ink.accent.opacity(0.11) : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect)
+                }.buttonStyle(.plain).help("Einstellungen (⌘,)").accessibilityLabel("Einstellungen")
+            }.padding(.leading, 20).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
                     row(.overview, "Übersicht", "square.grid.3x3", nil)
@@ -90,9 +97,10 @@ private struct TrayRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Ablage").font(.rowStrong)
                     Text(n == 0 ? "Noch nichts aussortiert" : "\(Fmt.pictures(n)), \(Fmt.bytes(model.outBytes))").font(.note).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText())
+                    if model.deleted.count > 0 { Text("Bisher \(Fmt.bytes(model.deleted.bytes)) gelöscht").font(.system(size: 11)).foregroundStyle(Ink.muted).monospacedDigit().contentTransition(.numericText()).padding(.top, 2) }
                 }
                 Spacer()
-            }.padding(.horizontal, 20).frame(height: 58).background(on ? Ink.accent.opacity(0.11) : .clear).contentShape(.rect)
+            }.padding(.horizontal, 20).frame(height: model.deleted.count > 0 ? 74 : 58).background(on ? Ink.accent.opacity(0.11) : .clear).contentShape(.rect)
         }.buttonStyle(.plain).animation(.snappy, value: n)
         .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
     }
