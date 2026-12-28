@@ -56,6 +56,8 @@ final class AppModel {
 
     var progress = ScanProgress()
     var scanning = false
+    /// Zuletzt angesehene Bilder für den laufenden Streifen, neueste zuerst
+    private(set) var recent: [String] = []
     var scanError: String?
     var notice: String?
     var loupe: [String] = []      // Reihenfolge zum Blättern
@@ -148,7 +150,7 @@ final class AppModel {
 
     func scan() {
         guard let source, let store, !scanning else { return }
-        scanning = true; scanError = nil
+        scanning = true; scanError = nil; recent = []
         let scanner = PhotoScanner(source: source, store: store, siglip: siglip, network: network)
         let known = byID, have = Set(clip.ids), run = generation
         scanTask = Task {
@@ -174,6 +176,9 @@ final class AppModel {
             if let f = v[.vision] { vision.set(i.id, f) }
             if let c = v[.siglip] { clip.set(i.id, c) }
         }
+        // Aus jedem Stapel nur drei zeigen, sonst rauscht der Streifen unlesbar durch.
+        let fresh = stride(from: 0, to: batch.count, by: 14).map { batch[$0].0 }.filter { $0.state == .analyzed }.map(\.id)
+        recent = Array((fresh + recent.filter { !fresh.contains($0) }).prefix(24))
         if !batch.isEmpty { items = Array(byID.values); searchable = clip.count; derive(after: 2, keepPending: true) }
     }
     private func dropped(_ ids: [String], _ run: Int? = nil) {

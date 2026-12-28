@@ -34,7 +34,7 @@ enum Fmt {
     static func time(_ d: Date?) -> String { d?.formatted(.dateTime.hour().minute().locale(de)) ?? "" }
     static func span(_ s: TimeInterval) -> String {
         let m = Int(s / 60)
-        return s < 60 ? "unter 1 Minute" : m < 60 ? "\(m) Min." : "\(m / 60) Std. \(m % 60) Min."
+        return s < 60 ? "weniger als 1 Minute" : m < 60 ? "etwa \(m) Min." : "etwa " + "\(m / 60) Std. \(m % 60) Min."
     }
     static func duration(_ s: Double) -> String { Duration.seconds(s).formatted(.time(pattern: .minuteSecond)) }
 }

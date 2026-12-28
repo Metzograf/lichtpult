@@ -11,9 +11,13 @@ struct Overview: View {
         let all = Array(Set(defects + extra))
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(headline(all)).font(.display).lineSpacing(3).fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
-                Text(sub(defects.count, extra.count)).font(.system(size: 14)).foregroundStyle(Ink.muted).padding(.top, 8)
-                Timeline().padding(.top, 30)
+                if model.scanning, model.progress.done < model.progress.total || model.progress.total == 0 {
+                    ScanHeader(found: all.count, bytes: model.bytes(all))
+                } else {
+                    Text(headline(all)).font(.display).lineSpacing(3).fixedSize(horizontal: false, vertical: true).contentTransition(.numericText())
+                    Text(sub(defects.count, extra.count)).font(.system(size: 14)).foregroundStyle(Ink.muted).padding(.top, 8)
+                }
+                if !model.months.isEmpty { Timeline().padding(.top, 30) }
                 VStack(spacing: 0) {
                     ForEach(rows, id: \.title) { r in Strip(row: r) }
                 }.padding(.top, 34)
@@ -36,6 +40,42 @@ struct Overview: View {
         if !model.duplicates.isEmpty { r.append(.init(title: "Duplikate", ids: model.duplicates.flatMap(\.ids), count: "\(Fmt.n(model.duplicates.count)) Gruppen", target: .duplicates)) }
         for f in [Finding.bigVideo, .screenshot, .document] { if let i = model.findings[f], !i.isEmpty { r.append(.init(title: f.title, ids: i, count: f == .bigVideo ? "\(Fmt.n(i.count)) Videos" : Fmt.pictures(i.count), target: .finding(f))) } }
         return r
+    }
+}
+
+/// Solange der Scan läuft: Fortschritt, die gerade angesehenen Bilder und was schon gefunden ist.
+private struct ScanHeader: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var calm
+    let found: Int; let bytes: Int64
+    var body: some View {
+        let p = model.progress, share = p.total > 0 ? Double(p.done) / Double(p.total) : 0
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(p.total == 0 ? "Deine Bilder werden gezählt" : "\(Fmt.n(p.done)) von \(Fmt.n(p.total)) angesehen").font(.display).monospacedDigit().contentTransition(.numericText())
+                Spacer()
+                if let r = p.remaining { Text("Noch \(Fmt.span(r))").font(.system(size: 14)).foregroundStyle(Ink.muted).monospacedDigit() }
+            }
+            GeometryReader { g in
+                let n = max(1, Int((g.size.width + 6) / 98))
+                HStack(spacing: 6) {
+                    ForEach(model.recent.prefix(n + 1), id: \.self) { id in
+                        Button { model.show(id, in: model.recent) } label: { Thumb(id: id, edge: 400).frame(width: 92, height: 92).clipShape(.rect(cornerRadius: 3)) }
+                            .buttonStyle(.plain).accessibilityLabel("Gerade angesehenes Bild öffnen")
+                            .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                    }
+                }.frame(width: g.size.width, alignment: .leading)
+                .animation(calm ? nil : .easeOut(duration: 0.45), value: model.recent)
+            }
+            .frame(height: 92).clipped().background(alignment: .bottom) { if model.recent.isEmpty { RoundedRectangle(cornerRadius: 3).fill(Ink.sunken) } }
+            .padding(.top, 20)
+            GeometryReader { g in
+                ZStack(alignment: .leading) { Capsule().fill(Ink.sunken); Capsule().fill(Ink.accent).frame(width: g.size.width * share) }
+            }.frame(height: 6).animation(calm ? nil : .linear(duration: 0.5), value: share).padding(.top, 14)
+            .accessibilityElement().accessibilityLabel("Fortschritt").accessibilityValue("\(Int(share * 100)) Prozent")
+            Text(found == 0 ? "Treffer erscheinen hier, sobald sie gefunden sind." : "Bisher \(found == 1 ? "könnte" : "könnten") \(Fmt.pictures(found)) weg, zusammen \(Fmt.bytes(bytes)). Du kannst schon durchsehen, während der Scan weiterläuft.")
+                .font(.system(size: 14)).foregroundStyle(Ink.muted).monospacedDigit().padding(.top, 12)
+        }
     }
 }
 

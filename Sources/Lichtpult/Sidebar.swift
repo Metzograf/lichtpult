@@ -61,7 +61,7 @@ struct ScanStatus: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) { Capsule().fill(Ink.sunken); Capsule().fill(Ink.accent).frame(width: g.size.width * (p.total > 0 ? Double(p.done) / Double(p.total) : 0)) }
                 }.frame(height: 4).animation(.linear(duration: 0.4), value: p.done)
-                if let r = p.remaining { Text("Noch etwa \(Fmt.span(r))").foregroundStyle(Ink.muted) }
+                if let r = p.remaining { Text("Noch \(Fmt.span(r))").foregroundStyle(Ink.muted) }
             } else {
                 HStack {
                     Text(model.scanError == nil ? "\(Fmt.n(model.items.count)) Objekte gescannt" : "Scan abgebrochen").monospacedDigit()

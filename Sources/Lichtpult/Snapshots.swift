@@ -9,6 +9,21 @@ enum Snapshots {
     static func runIfAsked(_ m: AppModel) async {
         let env = ProcessInfo.processInfo.environment
         guard env["LICHTPULT_ORDNER"] != nil, let dir = env["LICHTPULT_BILDER"] else { return }
+        if env["LICHTPULT_LADEN"] != nil {   // Ansicht während des Scans festhalten
+            var n = 0
+            while n < 400, m.phase != .ready || m.scanning || n == 0 {
+                if let w = NSApp.windows.first(where: { $0.isVisible }), let v = w.contentView?.superview {
+                    if n == 0 { w.setContentSize(.init(width: 1320, height: 860)); NSApp.appearance = NSAppearance(named: .aqua) }
+                    if let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                        v.cacheDisplay(in: v.bounds, to: r)
+                        try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: String(format: "laden-%03d.png", n)))
+                    }
+                    n += 1
+                }
+                try? await Task.sleep(for: .seconds(0.9))
+            }
+            NSApp.terminate(nil); return
+        }
         while m.scanning || m.items.isEmpty { try? await Task.sleep(for: .seconds(0.3)) }
         try? await Task.sleep(for: .seconds(2))
         guard let w = NSApp.windows.first(where: { $0.isVisible }) else { return }
