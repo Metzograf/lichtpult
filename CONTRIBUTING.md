@@ -66,7 +66,7 @@ The release has an ad-hoc signature until the repository has five secrets. With 
 
 1. In the Xcode settings, open your account, then "Manage Certificates". Add a "Developer ID Application" certificate.
 2. Export this certificate as a `.p12` file with a password.
-3. In App Store Connect, open "Users and Access", "Integrations", "App Store Connect API". Make a team key and download the `.p8` file. You can download it only one time.
+3. In App Store Connect, open "Users and Access", "Integrations", "App Store Connect API". Make a team key with the "Developer" role and download the `.p8` file. You can download it only one time.
 4. Set the secrets. Type the password and the two IDs when `gh` asks for them:
 
    ```bash
