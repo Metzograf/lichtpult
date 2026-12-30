@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 struct Sidebar: View {
@@ -6,7 +6,7 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Lichtpult").font(.system(size: 15, weight: .bold).width(.expanded))
+                Text("Lysbord").font(.system(size: 15, weight: .bold).width(.expanded))
                 Spacer()
                 Button { model.section = .settings } label: {
                     Image(systemName: "gearshape").font(.system(size: 13.5)).foregroundStyle(model.section == .settings ? Ink.accent : Ink.muted)

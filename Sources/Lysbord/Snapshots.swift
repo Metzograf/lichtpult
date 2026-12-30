@@ -1,13 +1,13 @@
 #if TESTBED
 import AppKit
-import LichtpultKit
+import LysbordKit
 
-/// Only for tests with LICHTPULT_FOLDER: photographs the app's own window in each view, without the screen recording permission.
+/// Only for tests with LYSBORD_FOLDER: photographs the app's own window in each view, without the screen recording permission.
 @MainActor
 enum Snapshots {
     static var query = ""
     /// First start, for screenshots: this step is visible.
-    static var onboarding: Int? = ProcessInfo.processInfo.environment["LICHTPULT_ONBOARDING"] == nil ? nil : 0 { didSet { tick.n += 1 } }
+    static var onboarding: Int? = ProcessInfo.processInfo.environment["LYSBORD_ONBOARDING"] == nil ? nil : 0 { didSet { tick.n += 1 } }
     static var tall = false
     /// Pretends that the pointer is over this photo.
     static var hover: String? { didSet { tick.n += 1 } }
@@ -17,8 +17,8 @@ enum Snapshots {
     static var watch: ((AppModel.Mark?) -> Void)?
     static func runIfAsked(_ m: AppModel) async {
         let env = ProcessInfo.processInfo.environment
-        guard env["LICHTPULT_FOLDER"] != nil, let dir = env["LICHTPULT_SHOTS"] else { return }
-        if env["LICHTPULT_SCAN_SHOTS"] != nil {   // capture the view during the scan
+        guard env["LYSBORD_FOLDER"] != nil, let dir = env["LYSBORD_SHOTS"] else { return }
+        if env["LYSBORD_SCAN_SHOTS"] != nil {   // capture the view during the scan
             var n = 0
             while n < 400, m.phase != .ready || m.scanning || n == 0 {
                 if let w = NSApp.windows.first(where: { $0.isVisible }), let v = w.contentView?.superview {
@@ -45,7 +45,7 @@ enum Snapshots {
                 for s in 0...2 { onboarding = s; if s == 0 { try? await Task.sleep(for: .seconds(1.5)) }; await shot("\(look)-\(s + 1)") }
                 m.phase = .denied; await shot("\(look)-denied")
             }
-            guard let id = env["LICHTPULT_MODEL"], let spec = EmbeddingModel.all.first(where: { $0.id == id }) else { NSApp.terminate(nil); return }
+            guard let id = env["LYSBORD_MODEL"], let spec = EmbeddingModel.all.first(where: { $0.id == id }) else { NSApp.terminate(nil); return }
             NSApp.appearance = NSAppearance(named: .aqua); let t0 = Date()
             m.begin(folder: nil, with: spec); try? await Task.sleep(for: .seconds(3)); await shot("start")
             while m.installing != nil || m.scanning { try? await Task.sleep(for: .seconds(1)) }
@@ -64,7 +64,7 @@ enum Snapshots {
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: "\(n).png"))
         }
-        if env["LICHTPULT_FEEDBACK"] != nil {   // Feedback, and the question after a real crash of the test app
+        if env["LYSBORD_FEEDBACK"] != nil {   // Feedback, and the question after a real crash of the test app
             for _ in 0..<25 where m.crash == nil { try? await Task.sleep(for: .seconds(1)) }
             let c = m.crash; print("CRASH", c?.text ?? "none")
             for (look, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -85,10 +85,10 @@ enum Snapshots {
             }
             NSApp.terminate(nil); return
         }
-        if env["LICHTPULT_SAFETY"] != nil {   // Replace a file, delete, old folder: only in its own test folder
-            await safety(m, env["LICHTPULT_FOLDER"]!, shot); NSApp.terminate(nil); return
+        if env["LYSBORD_SAFETY"] != nil {   // Replace a file, delete, old folder: only in its own test folder
+            await safety(m, env["LYSBORD_FOLDER"]!, shot); NSApp.terminate(nil); return
         }
-        if env["LICHTPULT_SITE"] != nil {   // Window pictures for the website, with our own test photos
+        if env["LYSBORD_SITE"] != nil {   // Window pictures for the website, with our own test photos
             func n(_ id: String) -> String { URL(fileURLWithPath: id).deletingPathExtension().lastPathComponent }
             NSApp.appearance = NSAppearance(named: .aqua); try? await Task.sleep(for: .seconds(2))
             for _ in 0..<60 where !m.purposeReady { try? await Task.sleep(for: .seconds(1)) }
@@ -113,7 +113,7 @@ enum Snapshots {
             m.section = .forYou; await shot("8-for-you"); m.explaining = true; await shot("8b-learning") { w.attachedSheet }; m.explaining = false
             print("DONE", m.items.count, m.searchable); NSApp.terminate(nil); return
         }
-        if env["LICHTPULT_LANGUAGES"] != nil {   // only the views, once for each language
+        if env["LYSBORD_LANGUAGES"] != nil {   // only the views, once for each language
             NSApp.appearance = NSAppearance(named: .aqua); m.clearTray(); m.forgetLessons()
             for n in [0, 1, 2, 5, 11, 21, 23815] { print("PLURAL", n, "|", Fmt.pictures(n), "|", Fmt.scenes(n), "|", L("\(n) photos could go"), "|", L("macOS did not delete \(n) photos. They stay here.")) }
             print("TIME", Fmt.left(30), "|", Fmt.left(600), "|", Fmt.left(9000), "|", Fmt.day(m.items.first?.created), "|", Fmt.bytes(1_234_567_890), "|", Fmt.percent(42), "|", Fmt.list("A", "B"))
@@ -251,14 +251,14 @@ enum Snapshots {
         }
         let t0 = m.tuning, s0 = m.series.count; m.tuning.series = 0.95; m.tuning.gap = 30; try? await Task.sleep(for: .seconds(1.5))
         print("PARAMETERS act:", s0, "->", m.series.count); m.tuning = t0; try? await Task.sleep(for: .seconds(1.5)); print("back:", m.series.count)
-        if env["LICHTPULT_DATA"] != nil {   // only with its own data folder, never with the real model
+        if env["LYSBORD_DATA"] != nil {   // only with its own data folder, never with the real model
             let b = m.activeModel, n = m.vectorCounts[b.kind] ?? 0, k = m.items.count
             await m.use(.large); print("CHANGE:", m.activeModel.title, "durchsuchbar", m.searchable, "items", m.items.count == k)
             await m.use(b); while m.scanning { try? await Task.sleep(for: .seconds(0.2)) }
             print("BACK:", m.activeModel.title, "durchsuchbar", m.searchable, "of", n)
             await m.removeModel(b); print("MODEL GONE:", m.installed[b.id] == nil, "vectors", m.vectorCounts[b.kind] ?? 0, "of", n, m.modelError ?? "")
             await shot("model-deleted")
-            if env["LICHTPULT_LIVE_DOWNLOAD"] != nil {
+            if env["LYSBORD_LIVE_DOWNLOAD"] != nil {
                 m.install(b); try? await Task.sleep(for: .seconds(2)); await shot("model-loading")
                 while m.installing != nil { try? await Task.sleep(for: .seconds(0.3)) }
                 let r = await m.search("owl"); print("REINSTALLED:", m.installed[b.id] != nil, m.modelError ?? "", "search:", r.first ?? "-")
@@ -266,16 +266,16 @@ enum Snapshots {
         }
         do {   // "Find new" reports what was added
             m.scan(tell: true); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }; print("FIND without new:", m.notice ?? "-"); m.section = .overview; await shot("light-30-find")
-            let root = env["LICHTPULT_FOLDER"]!, a = m.items.first { $0.kind == .photo }!.id, b = root + "/new_photo.jpg", marks = m.marks.count
-            if a.hasPrefix(root + "/"), FileManager.default.fileExists(atPath: root + "/.lichtpult-test-folder") {
+            let root = env["LYSBORD_FOLDER"]!, a = m.items.first { $0.kind == .photo }!.id, b = root + "/new_photo.jpg", marks = m.marks.count
+            if a.hasPrefix(root + "/"), FileManager.default.fileExists(atPath: root + "/.lysbord-test-folder") {
                 try? FileManager.default.copyItem(atPath: a, toPath: b); m.scan(tell: true); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }
                 print("FIND with new:", m.notice ?? "-", "there:", m.byID[b] != nil, "marks equal:", m.marks.count == marks); try? FileManager.default.removeItem(atPath: b); m.scan(); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }
             }
         }
         // Run the deletion once for real, only in the test folder.
         // Only the workbench creates the marker file. Without it, nothing is deleted.
-        let root = env["LICHTPULT_FOLDER"]!
-        if FileManager.default.fileExists(atPath: root + "/.lichtpult-test-folder"), let id = m.findings[.black]?.first, id.hasPrefix(root + "/") {
+        let root = env["LYSBORD_FOLDER"]!
+        if FileManager.default.fileExists(atPath: root + "/.lysbord-test-folder"), let id = m.findings[.black]?.first, id.hasPrefix(root + "/") {
             m.keep(id); m.toggle(id); m.toggle(id); print("KEEP stays:", m.marks[id] == .keep); m.toggle(id); let n = m.items.count
             let d0 = m.byID[id]!.modified!
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: id)
@@ -300,7 +300,7 @@ enum Snapshots {
     /// Checks with real files and the real key command that a decision never applies to a different photo.
     private static func safety(_ m: AppModel, _ root: String, _ shot: (String, () -> NSWindow?) async -> Void) async {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: root + "/.lichtpult-test-folder") else { print("NOT A TEST FOLDER"); return }
+        guard fm.fileExists(atPath: root + "/.lysbord-test-folder") else { print("NOT A TEST FOLDER"); return }
         func wait() async { try? await Task.sleep(for: .seconds(0.6)); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }; try? await Task.sleep(for: .seconds(0.6)) }
         func pressCmdR() async {
             NSApp.activate(); NSApp.windows.first { $0.isVisible }?.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.4))

@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "Lichtpult",
+    name: "Lysbord",
     platforms: [.macOS(.v26)],
     targets: [
-        .target(name: "LichtpultKit", linkerSettings: [.linkedLibrary("sqlite3")]),
-        .executableTarget(name: "Lichtpult", dependencies: ["LichtpultKit"]),
-        .executableTarget(name: "lichtpult-bench", dependencies: ["LichtpultKit"]),
-        .testTarget(name: "LichtpultKitTests", dependencies: ["LichtpultKit"]),
+        .target(name: "LysbordKit", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .executableTarget(name: "Lysbord", dependencies: ["LysbordKit"]),
+        .executableTarget(name: "lysbord-bench", dependencies: ["LysbordKit"]),
+        .testTarget(name: "LysbordKitTests", dependencies: ["LysbordKit"]),
     ],
     swiftLanguageModes: [.v5]
 )

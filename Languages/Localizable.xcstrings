@@ -9466,55 +9466,55 @@
         }
       }
     },
-    "How Lichtpult learns": {
+    "How Lysbord learns": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "So lernt Lichtpult"
+            "value": "So lernt Lysbord"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cómo aprende Lichtpult"
+            "value": "Cómo aprende Lysbord"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comment Lichtpult apprend"
+            "value": "Comment Lysbord apprend"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Як навчається Lichtpult"
+            "value": "Як навчається Lysbord"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Как учится Lichtpult"
+            "value": "Как учится Lysbord"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 如何学习"
+            "value": "Lysbord 如何学习"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult कैसे सीखता है"
+            "value": "Lysbord कैसे सीखता है"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultの学習のしくみ"
+            "value": "Lysbordの学習のしくみ"
           }
         }
       }
@@ -11679,158 +11679,158 @@
         }
       }
     },
-    "Lichtpult": {
+    "Lysbord": {
       "shouldTranslate": false
     },
-    "Lichtpult cannot read your photos": {
+    "Lysbord cannot read your photos": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult darf deine Fotos nicht lesen"
+            "value": "Lysbord darf deine Fotos nicht lesen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult no puede leer tus fotos"
+            "value": "Lysbord no puede leer tus fotos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult ne peut pas lire vos photos"
+            "value": "Lysbord ne peut pas lire vos photos"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult не може читати ваші фото"
+            "value": "Lysbord не може читати ваші фото"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult не может прочитать ваши фото"
+            "value": "Lysbord не может прочитать ваши фото"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 无法读取你的照片"
+            "value": "Lysbord 无法读取你的照片"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult आपकी तस्वीरें नहीं पढ़ सकता"
+            "value": "Lysbord आपकी तस्वीरें नहीं पढ़ सकता"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultが写真を読み込めません"
+            "value": "Lysbordが写真を読み込めません"
           }
         }
       }
     },
-    "Lichtpult is not sure about these photos. Your answer helps the most here.": {
+    "Lysbord is not sure about these photos. Your answer helps the most here.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei diesen Bildern ist sich Lichtpult unsicher. Deine Antwort hilft ihm am meisten."
+            "value": "Bei diesen Bildern ist sich Lysbord unsicher. Deine Antwort hilft ihm am meisten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult no está seguro con estas fotos. Aquí es donde más ayuda tu respuesta."
+            "value": "Lysbord no está seguro con estas fotos. Aquí es donde más ayuda tu respuesta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult hésite pour ces photos. C’est ici que votre réponse aide le plus."
+            "value": "Lysbord hésite pour ces photos. C’est ici que votre réponse aide le plus."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult не впевнений щодо цих фото. Тут ваша відповідь допомагає найбільше."
+            "value": "Lysbord не впевнений щодо цих фото. Тут ваша відповідь допомагає найбільше."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult не уверен насчёт этих фото. Здесь ваш ответ помогает больше всего."
+            "value": "Lysbord не уверен насчёт этих фото. Здесь ваш ответ помогает больше всего."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 对这些照片没有把握。你的回答在这里最有帮助。"
+            "value": "Lysbord 对这些照片没有把握。你的回答在这里最有帮助。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इन तस्वीरों पर Lichtpult को यक़ीन नहीं है। यहाँ आपका जवाब सबसे ज़्यादा मदद करता है।"
+            "value": "इन तस्वीरों पर Lysbord को यक़ीन नहीं है। यहाँ आपका जवाब सबसे ज़्यादा मदद करता है।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultが迷っている写真です。ここでの回答が最も役立ちます。"
+            "value": "Lysbordが迷っている写真です。ここでの回答が最も役立ちます。"
           }
         }
       }
     },
-    "Lichtpult learns this separately. At first, a fixed rule uses sharpness, faces and appeal. The learned rule takes over only if it does better on other scenes.": {
+    "Lysbord learns this separately. At first, a fixed rule uses sharpness, faces and appeal. The learned rule takes over only if it does better on other scenes.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das lernt Lichtpult getrennt. Zuerst zählt eine feste Regel aus Schärfe, Gesichtern und Bildwirkung. Die gelernte Regel übernimmt nur, wenn sie auf anderen Strecken besser trifft."
+            "value": "Das lernt Lysbord getrennt. Zuerst zählt eine feste Regel aus Schärfe, Gesichtern und Bildwirkung. Die gelernte Regel übernimmt nur, wenn sie auf anderen Strecken besser trifft."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult aprende esto por separado. Primero se usa una regla fija con nitidez, caras y atractivo. La regla aprendida solo la sustituye si acierta más en otras escenas."
+            "value": "Lysbord aprende esto por separado. Primero se usa una regla fija con nitidez, caras y atractivo. La regla aprendida solo la sustituye si acierta más en otras escenas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult apprend cela à part. Au début, une règle fixe utilise la netteté, les visages et l’attrait. La règle apprise ne la remplace que si elle est meilleure sur d’autres scènes."
+            "value": "Lysbord apprend cela à part. Au début, une règle fixe utilise la netteté, les visages et l’attrait. La règle apprise ne la remplace que si elle est meilleure sur d’autres scènes."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Цього Lichtpult навчається окремо. Спочатку діє стале правило з чіткості, облич і привабливості. Вивчене правило замінює його, лише якщо краще працює на інших сценах."
+            "value": "Цього Lysbord навчається окремо. Спочатку діє стале правило з чіткості, облич і привабливості. Вивчене правило замінює його, лише якщо краще працює на інших сценах."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этому Lichtpult учится отдельно. Сначала действует постоянное правило из чёткости, лиц и привлекательности. Изученное правило заменяет его, только если лучше работает на других сценах."
+            "value": "Этому Lysbord учится отдельно. Сначала действует постоянное правило из чёткости, лиц и привлекательности. Изученное правило заменяет его, только если лучше работает на других сценах."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这一点 Lichtpult 单独学习。起初使用由清晰度、人脸和美感组成的固定规则。只有学到的规则在其他场景中表现更好时，才会取而代之。"
+            "value": "这一点 Lysbord 单独学习。起初使用由清晰度、人脸和美感组成的固定规则。只有学到的规则在其他场景中表现更好时，才会取而代之。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यह Lichtpult अलग से सीखता है। शुरू में स्पष्टता, चेहरों और आकर्षण का तय नियम चलता है। सीखा हुआ नियम तभी लागू होता है जब वह दूसरे दृश्यों पर बेहतर हो।"
+            "value": "यह Lysbord अलग से सीखता है। शुरू में स्पष्टता, चेहरों और आकर्षण का तय नियम चलता है। सीखा हुआ नियम तभी लागू होता है जब वह दूसरे दृश्यों पर बेहतर हो।"
           }
         },
         "ja": {
@@ -11841,49 +11841,49 @@
         }
       }
     },
-    "Lichtpult looks for the border": {
+    "Lysbord looks for the border": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult sucht die Grenze"
+            "value": "Lysbord sucht die Grenze"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult busca la frontera"
+            "value": "Lysbord busca la frontera"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult cherche la limite"
+            "value": "Lysbord cherche la limite"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult шукає межу"
+            "value": "Lysbord шукає межу"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult ищет границу"
+            "value": "Lysbord ищет границу"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 寻找分界线"
+            "value": "Lysbord 寻找分界线"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult सीमा खोजता है"
+            "value": "Lysbord सीमा खोजता है"
           }
         },
         "ja": {
@@ -11894,60 +11894,60 @@
         }
       }
     },
-    "Lichtpult makes its first suggestions after you remove %@ and keep %@ photos. Your decisions on the other pages count too.": {
+    "Lysbord makes its first suggestions after you remove %@ and keep %@ photos. Your decisions on the other pages count too.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nach %@ weggelegten und %@ behaltenen Bildern macht Lichtpult erste Vorschläge. Deine Entscheidungen auf den anderen Seiten zählen mit."
+            "value": "Nach %@ weggelegten und %@ behaltenen Bildern macht Lysbord erste Vorschläge. Deine Entscheidungen auf den anderen Seiten zählen mit."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult hace sus primeras sugerencias cuando has quitado %@ fotos y conservado %@. Tus decisiones en las otras páginas también cuentan."
+            "value": "Lysbord hace sus primeras sugerencias cuando has quitado %@ fotos y conservado %@. Tus decisiones en las otras páginas también cuentan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult fait ses premières suggestions après %@ photos retirées et %@ photos gardées. Vos décisions sur les autres pages comptent aussi."
+            "value": "Lysbord fait ses premières suggestions après %@ photos retirées et %@ photos gardées. Vos décisions sur les autres pages comptent aussi."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult робить перші пропозиції, коли ви приберете %@ і залишите %@ фото. Рішення на інших сторінках теж враховуються."
+            "value": "Lysbord робить перші пропозиції, коли ви приберете %@ і залишите %@ фото. Рішення на інших сторінках теж враховуються."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult делает первые предложения, когда вы уберёте %@ и оставите %@ фото. Решения на других страницах тоже учитываются."
+            "value": "Lysbord делает первые предложения, когда вы уберёте %@ и оставите %@ фото. Решения на других страницах тоже учитываются."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移除 %1$@ 张并保留 %2$@ 张照片后，Lichtpult 会给出首批建议。你在其他页面的决定也算在内。"
+            "value": "移除 %1$@ 张并保留 %2$@ 张照片后，Lysbord 会给出首批建议。你在其他页面的决定也算在内。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ तस्वीरें हटाने और %2$@ रखने के बाद Lichtpult पहले सुझाव देता है। दूसरे पेज पर आपके फ़ैसले भी गिने जाते हैं।"
+            "value": "%1$@ तस्वीरें हटाने और %2$@ रखने के बाद Lysbord पहले सुझाव देता है। दूसरे पेज पर आपके फ़ैसले भी गिने जाते हैं।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真を%1$@枚外し、%2$@枚残すと、Lichtpultが最初の提案をします。ほかのページでの判断も数えます。"
+            "value": "写真を%1$@枚外し、%2$@枚残すと、Lysbordが最初の提案をします。ほかのページでの判断も数えます。"
           }
         }
       }
     },
-    "Lichtpult stores numbers about the subject, measurements and the day of the photo, only on this Mac. If a photo is deleted, these stay without a link to the photo.": {
+    "Lysbord stores numbers about the subject, measurements and the day of the photo, only on this Mac. If a photo is deleted, these stay without a link to the photo.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -11965,31 +11965,31 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult enregistre des nombres sur le sujet, des mesures et le jour de la photo, uniquement sur ce Mac. Si une photo est supprimée, ces données restent sans lien avec elle."
+            "value": "Lysbord enregistre des nombres sur le sujet, des mesures et le jour de la photo, uniquement sur ce Mac. Si une photo est supprimée, ces données restent sans lien avec elle."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult зберігає числа про тему, виміри й день зйомки, лише на цьому Mac. Якщо фото видалено, вони залишаються без зв’язку з ним."
+            "value": "Lysbord зберігає числа про тему, виміри й день зйомки, лише на цьому Mac. Якщо фото видалено, вони залишаються без зв’язку з ним."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult хранит числа о теме, измерения и день съёмки, только на этом Mac. Если фото удалено, они остаются без связи с ним."
+            "value": "Lysbord хранит числа о теме, измерения и день съёмки, только на этом Mac. Если фото удалено, они остаются без связи с ним."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 只在这台 Mac 上存储主题数字、测量值和拍摄日期。照片删除后，这些数据会保留，但不再与照片关联。"
+            "value": "Lysbord 只在这台 Mac 上存储主题数字、测量值和拍摄日期。照片删除后，这些数据会保留，但不再与照片关联。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult विषय की संख्याएँ, माप और तस्वीर का दिन सिर्फ़ इसी Mac पर सहेजता है। तस्वीर डिलीट होने पर ये उससे जुड़े बिना बने रहते हैं।"
+            "value": "Lysbord विषय की संख्याएँ, माप और तस्वीर का दिन सिर्फ़ इसी Mac पर सहेजता है। तस्वीर डिलीट होने पर ये उससे जुड़े बिना बने रहते हैं।"
           }
         },
         "ja": {
@@ -15286,55 +15286,55 @@
         }
       }
     },
-    "Photos that look enough like “Remove” appear under “For you”. Favorites, possible receipts and photos from the last 30 days never do. The base value is the same for all photos. It shows which way Lichtpult leans without other clues.": {
+    "Photos that look enough like “Remove” appear under “For you”. Favorites, possible receipts and photos from the last 30 days never do. The base value is the same for all photos. It shows which way Lysbord leans without other clues.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was sicher genug nach „Weg“ aussieht, steht unter „Für dich“. Favoriten, mögliche Belege und Bilder der letzten 30 Tage nie. Der Grundwert gilt für alle Bilder gleich und zeigt, wohin Lichtpult ohne weitere Hinweise neigt."
+            "value": "Was sicher genug nach „Weg“ aussieht, steht unter „Für dich“. Favoriten, mögliche Belege und Bilder der letzten 30 Tage nie. Der Grundwert gilt für alle Bilder gleich und zeigt, wohin Lysbord ohne weitere Hinweise neigt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que parece claramente «Quitar» aparece en «Para ti». Nunca aparecen favoritas, posibles recibos ni fotos de los últimos 30 días. El valor base es igual para todas las fotos y muestra hacia dónde se inclina Lichtpult sin más pistas."
+            "value": "Lo que parece claramente «Quitar» aparece en «Para ti». Nunca aparecen favoritas, posibles recibos ni fotos de los últimos 30 días. El valor base es igual para todas las fotos y muestra hacia dónde se inclina Lysbord sin más pistas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce qui ressemble assez à « Retirer » apparaît sous « Pour vous ». Jamais les favoris, les reçus possibles ni les photos des 30 derniers jours. La valeur de base est la même pour toutes les photos et montre vers quoi Lichtpult penche sans autre indice."
+            "value": "Ce qui ressemble assez à « Retirer » apparaît sous « Pour vous ». Jamais les favoris, les reçus possibles ni les photos des 30 derniers jours. La valeur de base est la même pour toutes les photos et montre vers quoi Lysbord penche sans autre indice."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Те, що досить схоже на «Прибрати», з’являється в «Для вас». Улюблені, можливі чеки та фото за останні 30 днів не з’являються ніколи. Базове значення однакове для всіх фото й показує, куди Lichtpult схиляється без інших ознак."
+            "value": "Те, що досить схоже на «Прибрати», з’являється в «Для вас». Улюблені, можливі чеки та фото за останні 30 днів не з’являються ніколи. Базове значення однакове для всіх фото й показує, куди Lysbord схиляється без інших ознак."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "То, что достаточно похоже на «Убрать», появляется в «Для вас». Избранные, возможные чеки и фото за последние 30 дней не появляются никогда. Базовое значение одинаково для всех фото и показывает, куда Lichtpult склоняется без других признаков."
+            "value": "То, что достаточно похоже на «Убрать», появляется в «Для вас». Избранные, возможные чеки и фото за последние 30 дней не появляются никогда. Базовое значение одинаково для всех фото и показывает, куда Lysbord склоняется без других признаков."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "足够像“移除”的照片会出现在“为你推荐”中。个人收藏、可能的票据和最近 30 天的照片绝不会出现。基础值对所有照片都相同，表示没有其他线索时 Lichtpult 的倾向。"
+            "value": "足够像“移除”的照片会出现在“为你推荐”中。个人收藏、可能的票据和最近 30 天的照片绝不会出现。基础值对所有照片都相同，表示没有其他线索时 Lysbord 的倾向。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "जो तस्वीरें “हटाएँ” जैसी काफ़ी लगती हैं, वे “आपके लिए” में दिखती हैं। पसंदीदा, संभावित रसीदें और पिछले 30 दिनों की तस्वीरें कभी नहीं दिखतीं। आधार मान सभी तस्वीरों के लिए एक ही है और बताता है कि बिना किसी संकेत के Lichtpult किस ओर झुकता है।"
+            "value": "जो तस्वीरें “हटाएँ” जैसी काफ़ी लगती हैं, वे “आपके लिए” में दिखती हैं। पसंदीदा, संभावित रसीदें और पिछले 30 दिनों की तस्वीरें कभी नहीं दिखतीं। आधार मान सभी तस्वीरों के लिए एक ही है और बताता है कि बिना किसी संकेत के Lysbord किस ओर झुकता है।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「外す」に十分近い写真が「おすすめ」に表示されます。お気に入り、レシートの可能性がある写真、過去30日間の写真は表示しません。基準値はすべての写真で同じで、ほかに手がかりがないときのLichtpultの傾向を示します。"
+            "value": "「外す」に十分近い写真が「おすすめ」に表示されます。お気に入り、レシートの可能性がある写真、過去30日間の写真は表示しません。基準値はすべての写真で同じで、ほかに手がかりがないときのLysbordの傾向を示します。"
           }
         }
       }
@@ -15981,7 +15981,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leg deine Fotos aufs Lichtpult"
+            "value": "Leg deine Fotos auf den Leuchttisch"
           }
         },
         "es": {
@@ -20288,55 +20288,55 @@
         }
       }
     },
-    "This is the first time Lichtpult deletes only a part of a burst. It starts with one burst and then checks that the photos you keep are still there.": {
+    "This is the first time Lysbord deletes only a part of a burst. It starts with one burst and then checks that the photos you keep are still there.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult löscht zum ersten Mal nur einen Teil einer Serie. Es beginnt mit einer einzigen und prüft danach, ob deine behaltenen Bilder noch da sind."
+            "value": "Lysbord löscht zum ersten Mal nur einen Teil einer Serie. Es beginnt mit einer einzigen und prüft danach, ob deine behaltenen Bilder noch da sind."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es la primera vez que Lichtpult elimina solo una parte de una ráfaga. Empieza con una sola y luego comprueba que las fotos que conservas siguen ahí."
+            "value": "Es la primera vez que Lysbord elimina solo una parte de una ráfaga. Empieza con una sola y luego comprueba que las fotos que conservas siguen ahí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est la première fois que Lichtpult ne supprime qu’une partie d’une rafale. Il commence par une seule, puis vérifie que les photos que vous gardez sont toujours là."
+            "value": "C’est la première fois que Lysbord ne supprime qu’une partie d’une rafale. Il commence par une seule, puis vérifie que les photos que vous gardez sont toujours là."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult уперше видаляє лише частину серії. Він починає з однієї, а потім перевіряє, чи залишені фото на місці."
+            "value": "Lysbord уперше видаляє лише частину серії. Він починає з однієї, а потім перевіряє, чи залишені фото на місці."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult впервые удаляет только часть серии. Он начинает с одной, а затем проверяет, на месте ли оставленные фото."
+            "value": "Lysbord впервые удаляет только часть серии. Он начинает с одной, а затем проверяет, на месте ли оставленные фото."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是 Lichtpult 首次只删除连拍的一部分。它先处理一组，然后检查你保留的照片是否还在。"
+            "value": "这是 Lysbord 首次只删除连拍的一部分。它先处理一组，然后检查你保留的照片是否还在。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult पहली बार बर्स्ट का सिर्फ़ एक हिस्सा डिलीट कर रहा है। यह एक बर्स्ट से शुरू करता है और फिर जाँचता है कि आपकी रखी गई तस्वीरें मौजूद हैं।"
+            "value": "Lysbord पहली बार बर्स्ट का सिर्फ़ एक हिस्सा डिलीट कर रहा है। यह एक बर्स्ट से शुरू करता है और फिर जाँचता है कि आपकी रखी गई तस्वीरें मौजूद हैं।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultがバーストの一部だけを削除するのは初めてです。まず1つだけ処理し、残す写真がまだあるか確かめます。"
+            "value": "Lysbordがバーストの一部だけを削除するのは初めてです。まず1つだけ処理し、残す写真がまだあるか確かめます。"
           }
         }
       }
@@ -21507,49 +21507,49 @@
         }
       }
     },
-    "While it practices, Lichtpult holds back whole days. Then it predicts what you decided on those days. It compares pairs of one kept and one removed photo. Suggestions start at %@ correct out of 100. Guessing gets 50.": {
+    "While it practices, Lysbord holds back whole days. Then it predicts what you decided on those days. It compares pairs of one kept and one removed photo. Suggestions start at %@ correct out of 100. Guessing gets 50.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult hält beim Üben ganze Tage zurück und sagt danach voraus, was du dort entschieden hast. Verglichen werden Paare aus einem behaltenen und einem weggelegten Bild. Vorschläge gibt es ab %@ von 100 richtigen, Raten schafft 50."
+            "value": "Lysbord hält beim Üben ganze Tage zurück und sagt danach voraus, was du dort entschieden hast. Verglichen werden Paare aus einem behaltenen und einem weggelegten Bild. Vorschläge gibt es ab %@ von 100 richtigen, Raten schafft 50."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al practicar, Lichtpult reserva días enteros. Después predice qué decidiste esos días. Compara pares de una foto conservada y una quitada. Las sugerencias empiezan con %@ aciertos de 100. Al azar se logran 50."
+            "value": "Al practicar, Lysbord reserva días enteros. Después predice qué decidiste esos días. Compara pares de una foto conservada y una quitada. Las sugerencias empiezan con %@ aciertos de 100. Al azar se logran 50."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pendant l’entraînement, Lichtpult met de côté des jours entiers. Ensuite, il prédit vos décisions de ces jours-là. Il compare des paires formées d’une photo gardée et d’une photo retirée. Les suggestions commencent à %@ bonnes réponses sur 100. Le hasard en donne 50."
+            "value": "Pendant l’entraînement, Lysbord met de côté des jours entiers. Ensuite, il prédit vos décisions de ces jours-là. Il compare des paires formées d’une photo gardée et d’une photo retirée. Les suggestions commencent à %@ bonnes réponses sur 100. Le hasard en donne 50."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Під час навчання Lichtpult відкладає цілі дні, а потім передбачає, що ви вирішили в ці дні. Порівнюються пари із залишеного та прибраного фото. Пропозиції починаються від %@ правильних зі 100. Навмання виходить 50."
+            "value": "Під час навчання Lysbord відкладає цілі дні, а потім передбачає, що ви вирішили в ці дні. Порівнюються пари із залишеного та прибраного фото. Пропозиції починаються від %@ правильних зі 100. Навмання виходить 50."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При обучении Lichtpult откладывает целые дни, а затем предсказывает, что вы решили в эти дни. Сравниваются пары из оставленного и убранного фото. Предложения начинаются от %@ верных из 100. Наугад выходит 50."
+            "value": "При обучении Lysbord откладывает целые дни, а затем предсказывает, что вы решили в эти дни. Сравниваются пары из оставленного и убранного фото. Предложения начинаются от %@ верных из 100. Наугад выходит 50."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "练习时，Lichtpult 会留出整天的照片，然后预测你在那些天的决定。它比较由一张保留和一张移除的照片组成的照片对。每 100 对答对 %@ 对起开始提供建议。猜测可答对 50 对。"
+            "value": "练习时，Lysbord 会留出整天的照片，然后预测你在那些天的决定。它比较由一张保留和一张移除的照片组成的照片对。每 100 对答对 %@ 对起开始提供建议。猜测可答对 50 对。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अभ्यास में Lichtpult पूरे दिन अलग रखता है और फिर अंदाज़ा लगाता है कि उन दिनों आपने क्या तय किया। एक रखी और एक हटाई गई तस्वीर के जोड़ों की तुलना होती है। 100 में से %@ सही होने पर सुझाव शुरू होते हैं। अंदाज़े से 50 सही होते हैं।"
+            "value": "अभ्यास में Lysbord पूरे दिन अलग रखता है और फिर अंदाज़ा लगाता है कि उन दिनों आपने क्या तय किया। एक रखी और एक हटाई गई तस्वीर के जोड़ों की तुलना होती है। 100 में से %@ सही होने पर सुझाव शुरू होते हैं। अंदाज़े से 50 सही होते हैं।"
           }
         },
         "ja": {
@@ -21719,55 +21719,55 @@
         }
       }
     },
-    "You already made a selection for this burst in Photos, so Lichtpult does not change it.": {
+    "You already made a selection for this burst in Photos, so Lysbord does not change it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Fotos ist für diese Serie schon eine Auswahl getroffen, deshalb ändert Lichtpult daran nichts."
+            "value": "In Fotos ist für diese Serie schon eine Auswahl getroffen, deshalb ändert Lysbord daran nichts."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ya has hecho una selección de esta ráfaga en Fotos, así que Lichtpult no la cambia."
+            "value": "Ya has hecho una selección de esta ráfaga en Fotos, así que Lysbord no la cambia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous avez déjà fait une sélection pour cette rafale dans Photos. Lichtpult n’y touche donc pas."
+            "value": "Vous avez déjà fait une sélection pour cette rafale dans Photos. Lysbord n’y touche donc pas."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У Фото для цієї серії вже зроблено вибір, тому Lichtpult її не змінює."
+            "value": "У Фото для цієї серії вже зроблено вибір, тому Lysbord її не змінює."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В Фото для этой серии уже сделан выбор, поэтому Lichtpult её не меняет."
+            "value": "В Фото для этой серии уже сделан выбор, поэтому Lysbord её не меняет."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你已在“照片”中对这组连拍做过选择，因此 Lichtpult 不会更改它。"
+            "value": "你已在“照片”中对这组连拍做过选择，因此 Lysbord 不会更改它。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस बर्स्ट के लिए तस्वीर ऐप में पहले ही चयन हो चुका है, इसलिए Lichtpult इसे नहीं बदलता।"
+            "value": "इस बर्स्ट के लिए तस्वीर ऐप में पहले ही चयन हो चुका है, इसलिए Lysbord इसे नहीं बदलता।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このバーストは写真アプリですでに選択済みのため、Lichtpultは変更しません。"
+            "value": "このバーストは写真アプリですでに選択済みのため、Lysbordは変更しません。"
           }
         }
       }
@@ -22090,7 +22090,7 @@
         }
       }
     },
-    "Your photos are never copied. Lichtpult stores measurements, image vectors and your marks. Scenes and duplicates use vectors from Apple Vision (%@ × 768 values), calculated from previews of %@ pixels.": {
+    "Your photos are never copied. Lysbord stores measurements, image vectors and your marks. Scenes and duplicates use vectors from Apple Vision (%@ × 768 values), calculated from previews of %@ pixels.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -22108,7 +22108,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos photos ne sont jamais copiées. Lichtpult enregistre des mesures, des vecteurs d’image et vos marques. Les scènes et les doublons utilisent des vecteurs d’Apple Vision (%@ × 768 valeurs), calculés à partir d’aperçus de %@ pixels."
+            "value": "Vos photos ne sont jamais copiées. Lysbord enregistre des mesures, des vecteurs d’image et vos marques. Les scènes et les doublons utilisent des vecteurs d’Apple Vision (%@ × 768 valeurs), calculés à partir d’aperçus de %@ pixels."
           }
         },
         "uk": {
@@ -22126,7 +22126,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的照片绝不会被复制。Lichtpult 存储测量值、图像向量和你的标记。场景和重复照片使用 Apple Vision 的向量（%1$@ × 768 个数值），由 %2$@ 像素的预览计算得出。"
+            "value": "你的照片绝不会被复制。Lysbord 存储测量值、图像向量和你的标记。场景和重复照片使用 Apple Vision 的向量（%1$@ × 768 个数值），由 %2$@ 像素的预览计算得出。"
           }
         },
         "hi": {
@@ -24906,55 +24906,55 @@
         }
       }
     },
-    "This is everything that Lichtpult adds. Photos, file names and folders are not in it.": {
+    "This is everything that Lysbord adds. Photos, file names and folders are not in it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das ist alles, was Lichtpult anhängt. Fotos, Dateinamen und Ordner sind nicht dabei."
+            "value": "Das ist alles, was Lysbord anhängt. Fotos, Dateinamen und Ordner sind nicht dabei."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esto es todo lo que añade Lichtpult. No incluye fotos, nombres de archivo ni carpetas."
+            "value": "Esto es todo lo que añade Lysbord. No incluye fotos, nombres de archivo ni carpetas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est tout ce que Lichtpult ajoute. Il n’y a ni photos, ni noms de fichiers, ni dossiers."
+            "value": "C’est tout ce que Lysbord ajoute. Il n’y a ni photos, ni noms de fichiers, ni dossiers."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Це все, що додає Lichtpult. Фотографій, назв файлів і папок тут немає."
+            "value": "Це все, що додає Lysbord. Фотографій, назв файлів і папок тут немає."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это всё, что добавляет Lichtpult. Фотографий, имён файлов и папок здесь нет."
+            "value": "Это всё, что добавляет Lysbord. Фотографий, имён файлов и папок здесь нет."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 只会附上这些内容，不包含照片、文件名和文件夹。"
+            "value": "Lysbord 只会附上这些内容，不包含照片、文件名和文件夹。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult बस इतना ही जोड़ता है। इसमें फ़ोटो, फ़ाइलों के नाम और फ़ोल्डर नहीं हैं।"
+            "value": "Lysbord बस इतना ही जोड़ता है। इसमें फ़ोटो, फ़ाइलों के नाम और फ़ोल्डर नहीं हैं।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultが付け加えるのはこれだけです。写真、ファイル名、フォルダは含まれません。"
+            "value": "Lysbordが付け加えるのはこれだけです。写真、ファイル名、フォルダは含まれません。"
           }
         }
       }
@@ -25436,55 +25436,55 @@
         }
       }
     },
-    "Lichtpult quit unexpectedly": {
+    "Lysbord quit unexpectedly": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult wurde unerwartet beendet"
+            "value": "Lysbord wurde unerwartet beendet"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult se cerró inesperadamente"
+            "value": "Lysbord se cerró inesperadamente"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult a quitté de façon inattendue"
+            "value": "Lysbord a quitté de façon inattendue"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult несподівано завершив роботу"
+            "value": "Lysbord несподівано завершив роботу"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult неожиданно завершил работу"
+            "value": "Lysbord неожиданно завершил работу"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 意外退出"
+            "value": "Lysbord 意外退出"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult अचानक बंद हो गया"
+            "value": "Lysbord अचानक बंद हो गया"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultが予期せず終了しました"
+            "value": "Lysbordが予期せず終了しました"
           }
         }
       }
@@ -25538,6 +25538,218 @@
           "stringUnit": {
             "state": "translated",
             "value": "レポートを見る"
+          }
+        }
+      }
+    },
+    "Quit Lichtpult first": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beende zuerst Lichtpult"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra primero Lichtpult"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quittez d’abord Lichtpult"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спочатку закрийте Lichtpult"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала закройте Lichtpult"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先退出 Lichtpult"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले Lichtpult बंद करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先にLichtpultを終了してください"
+          }
+        }
+      }
+    },
+    "Lichtpult is now called Lysbord. Your photos, marks and settings stay as they are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult heißt jetzt Lysbord. Deine Fotos, Markierungen und Einstellungen bleiben, wie sie sind."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult ahora se llama Lysbord. Tus fotos, marcas y ajustes se quedan como están."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult s’appelle désormais Lysbord. Vos photos, marques et réglages restent inchangés."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult тепер називається Lysbord. Ваші фото, позначки й налаштування залишаються без змін."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult теперь называется Lysbord. Ваши фото, отметки и настройки остаются без изменений."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult 现已更名为 Lysbord。你的照片、标记和设置保持不变。"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpult का नाम अब Lysbord है। आपकी तस्वीरें, निशान और सेटिंग्स वैसी ही रहेंगी।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lichtpultの名前がLysbordに変わりました。写真、マーク、設定はそのまま残ります。"
+          }
+        }
+      }
+    },
+    "Lysbord cannot take over the data of Lichtpult": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord kann die Daten von Lichtpult nicht übernehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord no puede usar los datos de Lichtpult"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord ne peut pas reprendre les données de Lichtpult"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord не може перенести дані Lichtpult"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord не может перенести данные Lichtpult"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord 无法接管 Lichtpult 的数据"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lysbord, Lichtpult का डेटा नहीं ले पा रहा है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LysbordはLichtpultのデータを引き継げません"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершити"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बंद करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了"
           }
         }
       }

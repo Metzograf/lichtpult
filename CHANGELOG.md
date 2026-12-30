@@ -2,6 +2,12 @@
 
 This project uses [Semantic Versioning](https://semver.org). Each version has a git tag such as `v1.14.0`.
 
+## 1.15.0
+
+### Changed
+
+- Lichtpult is now called Lysbord. At the first start, the app takes over your database, model and settings. macOS asks for access to your photos again.
+
 ## 1.14.0
 
 ### Added

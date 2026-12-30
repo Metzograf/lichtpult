@@ -1,5 +1,5 @@
 import AppKit
-import LichtpultKit
+import LysbordKit
 
 /// Drawn reminder photos for the test folder, so that no real photos are necessary.
 func drawPurposeImages() {

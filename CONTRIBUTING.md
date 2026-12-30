@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your help. Everybody can open an [issue](https://github.com/Metzograf/lichtpult/issues/new/choose) for a bug or an idea.
+Thank you for your help. Everybody can open an [issue](https://github.com/Metzograf/lysbord/issues/new/choose) for a bug or an idea.
 
 Only invited collaborators can open pull requests. If you want to write code, say so in the issue. Please read the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -10,17 +10,17 @@ You need macOS 26 or later and Xcode with Swift 6.2 or later.
 
 ```bash
 swift test          # unit tests
-scripts/build.sh    # build/Lichtpult.app
+scripts/build.sh    # build/Lysbord.app
 ```
 
 ## Structure
 
 | Path | Content |
 |---|---|
-| `Sources/LichtpultKit` | Analysis, database, models and deletion. No user interface. |
-| `Sources/Lichtpult` | The SwiftUI app |
-| `Sources/lichtpult-bench` | Command line tool that makes test photos and measures the detection |
-| `Tests` | Unit tests for `LichtpultKit` |
+| `Sources/LysbordKit` | Analysis, database, models and deletion. No user interface. |
+| `Sources/Lysbord` | The SwiftUI app |
+| `Sources/lysbord-bench` | Command line tool that makes test photos and measures the detection |
+| `Tests` | Unit tests for `LysbordKit` |
 | `Languages` | All texts in nine languages |
 | `Icon` | App icon |
 | `scripts` | Build, disk image |
@@ -30,15 +30,15 @@ scripts/build.sh    # build/Lichtpult.app
 These commands make a folder with test photos and a test version of the app. The test version has its own bundle identifier and its own data folder.
 
 ```bash
-swift run lichtpult-bench create /tmp/photos
+swift run lysbord-bench create /tmp/photos
 TESTBED=1 scripts/build.sh
-LICHTPULT_DATA=/tmp/data LICHTPULT_FOLDER=/tmp/photos build/testbed/Lichtpult.app/Contents/MacOS/Lichtpult
+LYSBORD_DATA=/tmp/data LYSBORD_FOLDER=/tmp/photos build/testbed/Lysbord.app/Contents/MacOS/Lysbord
 ```
 
 > [!CAUTION]
 > The test version can delete files in the test folder. Do not use a folder with your own photos.
 
-Set `LICHTPULT_SHOTS` to a folder, and the test version saves a picture of each view and exits. `Snapshots.swift` shows all options.
+Set `LYSBORD_SHOTS` to a folder, and the test version saves a picture of each view and exits. `Snapshots.swift` shows all options.
 
 ## Rules
 

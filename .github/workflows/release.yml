@@ -78,7 +78,7 @@ jobs:
 
       - name: Pack the disk image
         run: |
-          DMGBUILD="$RUNNER_TEMP/venv/bin/dmgbuild" scripts/dmg.sh build/Lichtpult.app "build/Lichtpult-${VERSION#v}.dmg"
+          DMGBUILD="$RUNNER_TEMP/venv/bin/dmgbuild" scripts/dmg.sh build/Lysbord.app "build/Lysbord-${VERSION#v}.dmg"
 
       - name: Notarize
         if: env.SIGNED == 'true'
@@ -87,7 +87,7 @@ jobs:
           KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
-          DMG="build/Lichtpult-${VERSION#v}.dmg"
+          DMG="build/Lysbord-${VERSION#v}.dmg"
           printf %s "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
           LOGIN=(--key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
@@ -99,12 +99,12 @@ jobs:
           xcrun stapler staple "$DMG"
           spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
-      - run: cd build && shasum -a 256 "Lichtpult-${VERSION#v}.dmg" > "Lichtpult-${VERSION#v}.dmg.sha256"
+      - run: cd build && shasum -a 256 "Lysbord-${VERSION#v}.dmg" > "Lysbord-${VERSION#v}.dmg.sha256"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
-          path: build/Lichtpult-*.dmg*
+          path: build/Lysbord-*.dmg*
           if-no-files-found: error
 
   # Only this job may write. It runs no code from this repository and sees no signing secrets.
@@ -122,4 +122,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ github.ref_name }}
-        run: gh release create "$VERSION" Lichtpult-* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lichtpult ${VERSION#v}" --generate-notes
+        run: gh release create "$VERSION" Lysbord-* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lysbord ${VERSION#v}" --generate-notes

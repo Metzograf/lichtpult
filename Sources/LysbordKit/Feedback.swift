@@ -1,6 +1,6 @@
 import Foundation
 
-/// An email that the user sees, changes and sends in their own mail app. Lichtpult itself sends nothing.
+/// An email that the user sees, changes and sends in their own mail app. Lysbord itself sends nothing.
 public struct Mail: Equatable, Sendable {
     public static let address = "lichtpult@metzograf.de"
     public var subject: String, body: String
@@ -40,7 +40,7 @@ public struct CrashReport: Equatable, Sendable {
               let body = try? JSONSerialization.jsonObject(with: data[data.index(after: cut)...]) as? [String: Any] else { return nil }
         self.date = date
         version = Self.word(head["app_version"])
-        var lines = ["Lichtpult \(version) (\(Self.word(head["build_version"]))), \(Self.word(head["os_version"])), \(Self.word(body["modelCode"]))"]
+        var lines = ["Lysbord \(version) (\(Self.word(head["build_version"]))), \(Self.word(head["os_version"])), \(Self.word(body["modelCode"]))"]
         let e = body["exception"] as? [String: Any]
         lines.append("\(Self.word(e?["type"])) \(Self.word(e?["signal"])), \(date.formatted(.iso8601))")
 
@@ -48,13 +48,13 @@ public struct CrashReport: Equatable, Sendable {
         var frames = body["lastExceptionBacktrace"] as? [[String: Any]] ?? []
         if frames.isEmpty, let i = body["faultingThread"] as? Int, threads.indices.contains(i) { frames = threads[i]["frames"] as? [[String: Any]] ?? [] }
         func image(_ f: [String: Any]) -> [String: Any]? { (f["imageIndex"] as? Int).flatMap { images.indices.contains($0) ? images[$0] : nil } }
-        if let own = images.first(where: { $0["name"] as? String == "Lichtpult" }) { lines.append("Build \(Self.word(own["uuid"]))") }
+        if let own = images.first(where: { $0["name"] as? String == "Lysbord" }) { lines.append("Build \(Self.word(own["uuid"]))") }
         lines.append("")
         // The top of the stack, and below it only the app's own steps.
         var shown = 0
         for (n, f) in frames.enumerated() where shown < 16 {
             let name = image(f)?["name"] as? String ?? "?"
-            guard n < 8 || name == "Lichtpult" else { continue }
+            guard n < 8 || name == "Lysbord" else { continue }
             shown += 1
             lines.append("\(n) \(Self.word(name)) \(f["imageOffset"] as? Int ?? 0) \(Self.word(f["symbol"], 110))")
         }

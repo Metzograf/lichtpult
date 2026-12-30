@@ -21,7 +21,7 @@ public protocol PhotoSource: Sendable {
     func list() async throws -> [Item]
     func bytes(of id: String) -> Int64
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
-    /// The only way in which Lichtpult removes photos. Only the confirmation dialog calls it.
+    /// The only way in which Lysbord removes photos. Only the confirmation dialog calls it.
     /// Reports which photos are really gone afterwards. The app may forget only those.
     func moveToTrash(_ ids: [String]) async throws -> TrashResult
     /// Current state of these bursts
@@ -252,7 +252,7 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
     }
     /// macOS itself reports iCloud Drive, other services are in Library/CloudStorage since macOS 12.
     public var isSynced: Bool { FileManager.default.isUbiquitousItem(at: root) || root.resolvingSymlinksInPath().path.contains("/Library/CloudStorage/") }
-    /// How macOS names screenshots in the languages that Lichtpult speaks.
+    /// How macOS names screenshots in the languages that Lysbord speaks.
     static let screenshots = ["Screenshot", "Screen Shot", "Bildschirmfoto", "Captura de pantalla", "Capture d", "Знімок екрана", "Знімок", "Снимок экрана", "截屏", "截圖", "スクリーンショット", "स्क्रीनशॉट"]
     public static let exif: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"; return f
@@ -269,7 +269,7 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         if let s = CGImageSourceCreateWithURL(u as CFURL, nil), CGImageSourceGetCount(s) > 0 {
             return LoadedImage(image: CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary), inCloud: false)
         }
-        // A movie file may refer to other files or servers. Lichtpult does not follow such references.
+        // A movie file may refer to other files or servers. Lysbord does not follow such references.
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u, options: [AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)]))
         g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: edge, height: edge)
         return LoadedImage(image: try? await g.image(at: .zero).image, inCloud: false)

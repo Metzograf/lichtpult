@@ -1,11 +1,15 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 @main
-struct LichtpultApp: App {
-    @State private var model = AppModel()
+struct LysbordApp: App {
+    @State private var model: AppModel
+    init() {
+        Self.adoptOldName()   // before the model reads the settings
+        _model = State(initialValue: AppModel())
+    }
     var body: some Scene {
-        Window("Lichtpult", id: "main") {
+        Window("Lysbord", id: "main") {
             RootView().environment(model).frame(minWidth: 1000, minHeight: 660)
                 #if TESTBED
                 .task { await Snapshots.runIfAsked(model) }
@@ -31,6 +35,31 @@ struct LichtpultApp: App {
                 Button(L("Tray")) { model.section = .tray }.keyboardShortcut("3")
             }
         }
+    }
+}
+
+extension LysbordApp {
+    /// Takes over data and settings from the time when the app was called Lichtpult.
+    @MainActor private static func adoptOldName() {
+        #if TESTBED
+        guard ProcessInfo.processInfo.environment["LYSBORD_DATA"] != nil else { return }   // Tests never touch the real data
+        #endif
+        guard OldName.isWaiting(AppModel.support), let id = Bundle.main.bundleIdentifier else { return }
+        let old = OldName.bundleID(for: id)
+        // The old app must not write to a database that moves away.
+        while NSRunningApplication.runningApplications(withBundleIdentifier: old).contains(where: { !$0.isTerminated }) {
+            guard ask(L("Quit Lichtpult first"), L("Lichtpult is now called Lysbord. Your photos, marks and settings stay as they are.")) else { exit(0) }
+        }
+        while true {
+            do { try OldName.adopt(into: AppModel.support, settings: UserDefaults.standard.persistentDomain(forName: old) ?? [:], defaults: .standard); return }
+            catch { guard ask(L("Lysbord cannot take over the data of Lichtpult"), error.localizedDescription) else { exit(0) } }
+        }
+    }
+    @MainActor private static func ask(_ title: String, _ text: String) -> Bool {
+        _ = NSApplication.shared; NSApp.setActivationPolicy(.regular); NSApp.activate()
+        let a = NSAlert(); a.messageText = title; a.informativeText = text
+        a.addButton(withTitle: L("Try again")); a.addButton(withTitle: L("Quit"))
+        return a.runModal() == .alertFirstButtonReturn
     }
 }
 

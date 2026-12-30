@@ -1,12 +1,12 @@
-# Lichtpult
+# Lysbord
 
-<img src="Icon/Lichtpult.iconset/icon_128x128@2x.png" width="128" alt="Lichtpult icon">
+<img src="Icon/Lysbord.iconset/icon_128x128@2x.png" width="128" alt="Lysbord icon">
 
-Lichtpult is a Mac app that helps you clean your photo library.
+Lysbord is a Mac app that helps you clean your photo library.
 It finds photos that you possibly do not need.
 You decide which photos to delete.
 
-![The overview of Lichtpult with the number of photos that could go](docs/overview.jpg)
+![The overview of Lysbord with the number of photos that could go](docs/overview.jpg)
 
 The app analyzes your photos on your Mac. It does not upload them.
 It has English, German, Spanish, French, Ukrainian, Russian, Simplified Chinese, Hindi and Japanese texts.
@@ -15,11 +15,13 @@ It has English, German, Spanish, French, Ukrainian, Russian, Simplified Chinese,
 
 You need a Mac with Apple silicon and macOS 26 or later.
 
-1. Download the newest `.dmg` file from [Releases](https://github.com/Metzograf/lichtpult/releases/latest).
-2. Open the file and move Lichtpult to "Applications".
-3. Open Lichtpult. macOS asks you to confirm the first start, because the app is from the internet.
+1. Download the newest `.dmg` file from [Releases](https://github.com/Metzograf/lysbord/releases/latest).
+2. Open the file and move Lysbord to "Applications".
+3. Open Lysbord. macOS asks you to confirm the first start, because the app is from the internet.
 
 The app has a Developer ID signature, and Apple notarized it.
+
+Up to version 1.14, the name of the app was Lichtpult. Quit Lichtpult before you open Lysbord. Lysbord then takes over your data and settings. You can delete the old app.
 
 ## The first start
 
@@ -111,7 +113,7 @@ The app then makes sure that the other photos are still there.
 - The app has no user account and no telemetry.
 - Feedback and crash reports are optional. The app prepares an email and shows you the technical details. You send the email yourself.
 - A crash report contains the app version, the macOS version, the Mac model and the program steps before the crash. It does not contain photos, file names or folders.
-- The app stores its data in `~/Library/Application Support/Lichtpult`. It does not copy your photos.
+- The app stores its data in `~/Library/Application Support/Lysbord`. It does not copy your photos.
 - The app uses the network only for these tasks:
   - It downloads the image model from Hugging Face after you choose it.
   - It gets a larger version of a photo from iCloud when you open the large view.
@@ -138,7 +140,7 @@ You need Xcode with Swift 6.2 or later.
 ```bash
 swift test
 scripts/build.sh
-open build/Lichtpult.app
+open build/Lysbord.app
 ```
 
 The script signs the app with your "Apple Development" certificate.

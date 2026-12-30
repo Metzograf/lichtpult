@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 // MARK: Overview
@@ -377,7 +377,7 @@ private struct BurstRow: View {
                 Text(L("In the tray: \(Fmt.n(burst.ids.count - rest.count)) of \(Fmt.n(burst.ids.count))")).font(.note).foregroundStyle(Ink.muted).monospacedDigit()
                 Spacer()
                 if kept > 0 {
-                    InfoDot(Fmt.text(state?.picked == true ? L("You already made a selection for this burst in Photos, so Lichtpult does not change it.") : "",
+                    InfoDot(Fmt.text(state?.picked == true ? L("You already made a selection for this burst in Photos, so Lysbord does not change it.") : "",
                         L("Remove the rest in the Photos app:\n\n1. Open the burst and choose “Make a Selection”\n2. Click the photos you want to keep\n3. Click “Done”, then “Keep Only Selection”")))
                     if model.source?.isPhotosLibrary == true { Button(L("Open Photos")) { openPhotos() }.buttonStyle(PultButton()) }
                 }
@@ -441,7 +441,7 @@ struct ConfirmDelete: View {
         return HStack(alignment: .top, spacing: 4) {
             Text(LocalizedStringKey(L("macOS will now ask about **\(n) photos**.\nA different number? Then cancel."))).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            InfoDot(Fmt.text(L("This is the first time Lichtpult deletes only a part of a burst. It starts with one burst and then checks that the photos you keep are still there."), more ? L("macOS will ask a second time about the rest.") : "", L("If you cancel, nothing is deleted.")))
+            InfoDot(Fmt.text(L("This is the first time Lysbord deletes only a part of a burst. It starts with one burst and then checks that the photos you keep are still there."), more ? L("macOS will ask a second time about the rest.") : "", L("If you cancel, nothing is deleted.")))
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Ink.sunken, in: .rect(cornerRadius: 8)).padding(.top, 4)
     }
     private func warn(_ t: String) -> some View { fact(t, "exclamationmark.triangle.fill").foregroundStyle(Ink.grease) }

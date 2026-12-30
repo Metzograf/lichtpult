@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// What happens to a photo. Drawn the same everywhere: removed photos step back, kept photos get a green frame.

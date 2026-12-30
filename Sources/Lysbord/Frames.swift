@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 struct Thumb: View {

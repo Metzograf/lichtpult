@@ -1,6 +1,6 @@
 import Foundation
 
-/// An image and text model that Lichtpult can download. Each file is pinned to a revision and a checksum.
+/// An image and text model that Lysbord can download. Each file is pinned to a revision and a checksum.
 public struct EmbeddingModel: Sendable, Identifiable, Equatable {
     public struct File: Sendable, Equatable {
         let repo: String, revision: String, path: String

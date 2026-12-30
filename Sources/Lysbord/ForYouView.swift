@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// What the personal model considers unnecessary, the safest cases first.
@@ -9,7 +9,7 @@ struct ForYouView: View {
         let ready = model.taste?.isUseful == true, ids = model.forYou, open = model.undecided(ids)
         VStack(spacing: 0) {
             PageHead(title: L("For you"), note: ready ? Fmt.list(ids.count == 500 ? L("the first 500 photos") : Fmt.pictures(ids.count), Fmt.bytes(model.bytes(ids))) : "") {
-                Button { model.explaining = true } label: { Image(systemName: "info.circle") }.buttonStyle(PultButton()).help(L("How Lichtpult learns")).accessibilityLabel(L("How Lichtpult learns"))
+                Button { model.explaining = true } label: { Image(systemName: "info.circle") }.buttonStyle(PultButton()).help(L("How Lysbord learns")).accessibilityLabel(L("How Lysbord learns"))
                 if ready {
                     Toggle(L("With faces"), isOn: $model.forYouFaces).toggleStyle(.checkbox).font(.note).foregroundStyle(Ink.muted)
                     LessMore(value: $model.forYouLimit, range: 0.55...0.95, flipped: true)
@@ -45,7 +45,7 @@ private struct Questions: View {
             if large { progress }
             HStack(spacing: 4) {
                 Text(L("Keep or remove?")).font(.system(size: 14, weight: .semibold))
-                InfoDot(large ? L("Lichtpult makes its first suggestions after you remove \(Fmt.n(Taste.minimumOut)) and keep \(Fmt.n(Taste.minimumKeep)) photos. Your decisions on the other pages count too.") : L("Lichtpult is not sure about these photos. Your answer helps the most here."))
+                InfoDot(large ? L("Lysbord makes its first suggestions after you remove \(Fmt.n(Taste.minimumOut)) and keep \(Fmt.n(Taste.minimumKeep)) photos. Your decisions on the other pages count too.") : L("Lysbord is not sure about these photos. Your answer helps the most here."))
             }
             if model.questions.isEmpty { Text(L("No open questions")).font(.row).foregroundStyle(Ink.muted) }
             GeometryReader { g in

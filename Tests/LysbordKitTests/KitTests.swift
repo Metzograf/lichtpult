@@ -1,7 +1,7 @@
 import CoreGraphics
 import SQLite3
 import XCTest
-@testable import LichtpultKit
+@testable import LysbordKit
 
 final class KitTests: XCTestCase {
     private func image(_ w: Int = 640, _ h: Int = 480, _ f: (Int, Int) -> UInt8) -> CGImage {
@@ -141,7 +141,7 @@ final class KitTests: XCTestCase {
     // MARK: Safety
 
     private func temporaryFolder() throws -> URL {
-        let u = FileManager.default.temporaryDirectory.appending(path: "lichtpult-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
+        let u = FileManager.default.temporaryDirectory.appending(path: "lysbord-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }
     /// Renaming keeps the date. Then only the size shows that a different photo is at the path.
     func testSwappedFileWithSameDateLosesDeletionMark() async throws {
@@ -335,7 +335,7 @@ final class KitTests: XCTestCase {
         XCTAssertTrue(im(360).isTooSmall(for: big)); XCTAssertFalse(im(1500).isTooSmall(for: big)); XCTAssertFalse(im(300).isTooSmall(for: small)); XCTAssertTrue(LoadedImage(image: nil, inCloud: true).isTooSmall(for: big))
     }
     func testMailKeepsEveryCharacter() throws {
-        let m = Mail(subject: "Lichtpult 1.0: a & b", body: "1 + 1 = 2?\nГарно #写真\n")
+        let m = Mail(subject: "Lysbord 1.0: a & b", body: "1 + 1 = 2?\nГарно #写真\n")
         let u = try XCTUnwrap(m.url), c = try XCTUnwrap(URLComponents(url: u, resolvingAgainstBaseURL: false))
         XCTAssertEqual(c.scheme, "mailto"); XCTAssertEqual(c.path, Mail.address)
         XCTAssertEqual(c.queryItems?.map(\.value), [m.subject, m.body.replacing("\n", with: "\r\n")])
@@ -350,9 +350,9 @@ final class KitTests: XCTestCase {
             let head: [String: Any] = ["bundleID": id, "bug_type": type, "app_version": "1.2", "build_version": "7", "os_version": "macOS 27.2.1 (26B131)"]
             let deep = (0..<40).map { ["imageIndex": $0 % 2, "imageOffset": $0, "symbol": "step\($0)", "sourceFile": "/Users/secret/a.swift"] as [String: Any] }
             let body: [String: Any] = [
-                "modelCode": "Mac16,7", "procPath": "/Users/secret/Lichtpult.app", "faultingThread": 1, "asi": ["lib": ["Fatal error: secret.jpg"]], "crashReporterKey": "secret",
+                "modelCode": "Mac16,7", "procPath": "/Users/secret/Lysbord.app", "faultingThread": 1, "asi": ["lib": ["Fatal error: secret.jpg"]], "crashReporterKey": "secret",
                 "exception": ["type": "EXC_CRASH", "signal": "SIGABRT", "message": "secret"],
-                "usedImages": [["name": "Lichtpult", "uuid": "AB-1", "path": "/Users/secret/x"], ["name": "SwiftUI"]],
+                "usedImages": [["name": "Lysbord", "uuid": "AB-1", "path": "/Users/secret/x"], ["name": "SwiftUI"]],
                 "threads": [["frames": []], ["name": "secret", "frames": [["imageIndex": 9, "imageOffset": 1, "symbol": "open(/Users/secret)\n"]] + deep]],
             ]
             let u = dir.appending(path: name)
@@ -365,8 +365,8 @@ final class KitTests: XCTestCase {
         try Data("broken\n{".utf8).write(to: dir.appending(path: "broken.ips"))
         let r = try XCTUnwrap(latest(0)); XCTAssertEqual(r.date.timeIntervalSince1970, 200); XCTAssertEqual(r.version, "1.2"); XCTAssertNil(latest(200))
         XCTAssertFalse(r.text.contains("secret"), r.text); XCTAssertFalse(r.text.contains("/Users"))
-        XCTAssertTrue(r.text.hasPrefix("Lichtpult 1.2 (7), macOS 27.2.1 (26B131), Mac16,7\nEXC_CRASH SIGABRT")); XCTAssertTrue(r.text.contains("Build AB-1"))
-        XCTAssertTrue(r.text.contains("1 Lichtpult 0 step0")); XCTAssertEqual(r.text.split(separator: "\n").count, 3 + 16)
+        XCTAssertTrue(r.text.hasPrefix("Lysbord 1.2 (7), macOS 27.2.1 (26B131), Mac16,7\nEXC_CRASH SIGABRT")); XCTAssertTrue(r.text.contains("Build AB-1"))
+        XCTAssertTrue(r.text.contains("1 Lysbord 0 step0")); XCTAssertEqual(r.text.split(separator: "\n").count, 3 + 16)
         XCTAssertLessThan(try XCTUnwrap(Mail(subject: "", body: r.text).url).absoluteString.count, 4000)
     }
 
@@ -385,5 +385,23 @@ final class KitTests: XCTestCase {
                 for f in forms { XCTAssertEqual(slots((f["stringUnit"] as! [String: String])["value"]!), slots(key), "\(language): \(key)") }
             }
         }
+    }
+
+    func testOldNameTakesOverDataAndSettingsOnce() throws {
+        let fm = FileManager.default, base = fm.temporaryDirectory.appending(path: "lysbord-\(UUID())"), old = base.appending(path: "Lichtpult"), new = base.appending(path: "Lysbord")
+        let suite = "lysbord-test-\(UUID())", d = UserDefaults(suiteName: suite)!
+        defer { try? fm.removeItem(at: base); d.removePersistentDomain(forName: suite) }
+        try fm.createDirectory(at: base, withIntermediateDirectories: true)
+        XCTAssertFalse(OldName.isWaiting(new)); try OldName.adopt(into: new, settings: ["quelle": "fotos"], defaults: d); XCTAssertNil(d.object(forKey: "quelle"))   // new user
+        try fm.createDirectory(at: old.appending(path: "Modelle"), withIntermediateDirectories: true); try Data("db".utf8).write(to: old.appending(path: "fotos.sqlite"))
+        XCTAssertTrue(OldName.isWaiting(new)); d.set(0.7, forKey: "strenge")
+        try OldName.adopt(into: new, settings: ["quelle": "fotos", "strenge": 0.2, "icloud": true], defaults: d)
+        XCTAssertEqual(d.string(forKey: "quelle"), "fotos"); XCTAssertEqual(d.double(forKey: "strenge"), 0.7); XCTAssertTrue(d.bool(forKey: "icloud"))
+        XCTAssertEqual(try Data(contentsOf: new.appending(path: "fotos.sqlite")), Data("db".utf8)); XCTAssertTrue(fm.fileExists(atPath: new.appending(path: "Modelle").path)); XCTAssertFalse(fm.fileExists(atPath: old.path))
+        // Someone opens the old app again: its new, empty folder never replaces the data.
+        try fm.createDirectory(at: old, withIntermediateDirectories: true)
+        XCTAssertFalse(OldName.isWaiting(new)); try OldName.adopt(into: new, settings: ["quelle": "/x"], defaults: d)
+        XCTAssertEqual(d.string(forKey: "quelle"), "fotos"); XCTAssertEqual(try Data(contentsOf: new.appending(path: "fotos.sqlite")), Data("db".utf8))
+        XCTAssertEqual(OldName.bundleID(for: "de.metzograf.lysbord.testbed"), "de.metzograf.lichtpult.testbed")
     }
 }

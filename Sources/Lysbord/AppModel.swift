@@ -1,5 +1,5 @@
 import AppKit
-import LichtpultKit
+import LysbordKit
 import Photos
 import SwiftUI
 
@@ -51,7 +51,7 @@ final class AppModel {
     private(set) var marks: [String: Mark] = [:]
     private(set) var out: [String] = []
     private(set) var outBytes: Int64 = 0
-    /// What Lichtpult has deleted so far
+    /// What Lysbord has deleted so far
     private(set) var deleted = Store.Deleted()
 
     var progress = ScanProgress()
@@ -147,9 +147,9 @@ final class AppModel {
     struct MonthBar: Identifiable, Hashable { var month: Date; var total = 0; var bad = 0; var bytes: Int64 = 0; var id: Date { month } }
 
     #if TESTBED
-    static let support = ProcessInfo.processInfo.environment["LICHTPULT_DATA"].map { URL(fileURLWithPath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Lichtpult")
+    static let support = ProcessInfo.processInfo.environment["LYSBORD_DATA"].map { URL(fileURLWithPath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Lysbord")
     #else
-    static let support = URL.applicationSupportDirectory.appending(path: "Lichtpult")
+    static let support = URL.applicationSupportDirectory.appending(path: "Lysbord")
     #endif
     static func folder(_ m: EmbeddingModel) -> URL { support.appending(path: "Modelle/\(m.folder)") }
 
@@ -157,8 +157,8 @@ final class AppModel {
         thumbs.totalCostLimit = 400_000_000
         #if TESTBED
         // Test folder: runs with its own database and never asks for the photo library.
-        if ProcessInfo.processInfo.environment["LICHTPULT_ONBOARDING"] != nil { return }
-        if let p = ProcessInfo.processInfo.environment["LICHTPULT_FOLDER"] { open(folder: URL(fileURLWithPath: p)); return }
+        if ProcessInfo.processInfo.environment["LYSBORD_ONBOARDING"] != nil { return }
+        if let p = ProcessInfo.processInfo.environment["LYSBORD_FOLDER"] { open(folder: URL(fileURLWithPath: p)); return }
         #endif
         switch UserDefaults.standard.string(forKey: "quelle") {
         case "fotos" where PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized: open(PhotosLibrary(), db: "fotos")
@@ -204,7 +204,7 @@ final class AppModel {
         UserDefaults.standard.set(true, forKey: "setupDone")
         if let m, m != activeModel, siglip == nil { activeModel = m; UserDefaults.standard.set(m.id, forKey: "modell") }
         #if TESTBED
-        if Snapshots.onboarding != nil { open(folder: URL(fileURLWithPath: ProcessInfo.processInfo.environment["LICHTPULT_FOLDER"]!)) } else { start(folder) }
+        if Snapshots.onboarding != nil { open(folder: URL(fileURLWithPath: ProcessInfo.processInfo.environment["LYSBORD_FOLDER"]!)) } else { start(folder) }
         #else
         start(folder)
         #endif

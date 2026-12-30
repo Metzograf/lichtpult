@@ -7,55 +7,55 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult reads your photos on this Mac to find blurred, black and duplicate shots. Only what you explicitly confirm is deleted."
+            "value": "Lysbord reads your photos on this Mac to find blurred, black and duplicate shots. Only what you explicitly confirm is deleted."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult liest deine Bilder auf diesem Mac, um verwackelte, schwarze und doppelte Aufnahmen zu finden. Gelöscht wird nur, was du ausdrücklich bestätigst."
+            "value": "Lysbord liest deine Bilder auf diesem Mac, um verwackelte, schwarze und doppelte Aufnahmen zu finden. Gelöscht wird nur, was du ausdrücklich bestätigst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult lee tus fotos en este Mac para encontrar tomas borrosas, negras y duplicadas. Solo se elimina lo que confirmas expresamente."
+            "value": "Lysbord lee tus fotos en este Mac para encontrar tomas borrosas, negras y duplicadas. Solo se elimina lo que confirmas expresamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult lit vos photos sur ce Mac pour trouver les prises floues, noires ou en double. Seul ce que vous confirmez explicitement est supprimé."
+            "value": "Lysbord lit vos photos sur ce Mac pour trouver les prises floues, noires ou en double. Seul ce que vous confirmez explicitement est supprimé."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult читає ваші фото на цьому Mac, щоб знайти розмиті, чорні й однакові знімки. Видаляється лише те, що ви прямо підтвердите."
+            "value": "Lysbord читає ваші фото на цьому Mac, щоб знайти розмиті, чорні й однакові знімки. Видаляється лише те, що ви прямо підтвердите."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult читает ваши фото на этом Mac, чтобы найти размытые, чёрные и повторяющиеся снимки. Удаляется только то, что вы явно подтвердите."
+            "value": "Lysbord читает ваши фото на этом Mac, чтобы найти размытые, чёрные и повторяющиеся снимки. Удаляется только то, что вы явно подтвердите."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult 在这台 Mac 上读取你的照片，以找出模糊、全黑和重复的照片。只删除你明确确认过的内容。"
+            "value": "Lysbord 在这台 Mac 上读取你的照片，以找出模糊、全黑和重复的照片。只删除你明确确认过的内容。"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpult इस Mac पर आपकी तस्वीरें पढ़ता है, ताकि धुंधली, काली और डुप्लिकेट तस्वीरें मिल सकें। वही डिलीट होता है जिसकी आप साफ़ तौर पर पुष्टि करते हैं।"
+            "value": "Lysbord इस Mac पर आपकी तस्वीरें पढ़ता है, ताकि धुंधली, काली और डुप्लिकेट तस्वीरें मिल सकें। वही डिलीट होता है जिसकी आप साफ़ तौर पर पुष्टि करते हैं।"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lichtpultは、ぼけた写真、真っ黒な写真、重複した写真を見つけるために、このMac上で写真を読み込みます。削除するのは、はっきり確認したものだけです。"
+            "value": "Lysbordは、ぼけた写真、真っ黒な写真、重複した写真を見つけるために、このMac上で写真を読み込みます。削除するのは、はっきり確認したものだけです。"
           }
         }
       }

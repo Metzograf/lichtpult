@@ -23,7 +23,7 @@ func bar(_ x: Double, _ y: Double, _ w: Double, _ c: NSColor = line) { box(NSRec
 /// The three steps past the block that macOS shows for apps without notarization.
 func steps(top: Double) {
     let w = 188.0, gap = 18.0, left = 30.0
-    for (i, t) in ["Open Lichtpult.\nClick “Done”.", "Open System Settings,\n“Privacy & Security”.", "Scroll down and click\n“Open Anyway”."].enumerated() {
+    for (i, t) in ["Open Lysbord.\nClick “Done”.", "Open System Settings,\n“Privacy & Security”.", "Scroll down and click\n“Open Anyway”."].enumerated() {
         let x = left + Double(i) * (w + gap); box(NSRect(x: x, y: top, width: w, height: 108), pane, 8, border: true)
         switch i {
         case 0:

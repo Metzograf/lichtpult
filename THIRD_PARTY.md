@@ -1,10 +1,10 @@
 # Third-party components
 
-Lichtpult contains no third-party Swift packages.
+Lysbord contains no third-party Swift packages.
 
 ## AI models
 
-This repository and the app do not contain a model. The app downloads a model from Hugging Face only after you choose it. Each file is pinned to a revision and a SHA-256 checksum in [`Models.swift`](https://github.com/Metzograf/lichtpult/blob/main/Sources/LichtpultKit/Models.swift).
+This repository and the app do not contain a model. The app downloads a model from Hugging Face only after you choose it. Each file is pinned to a revision and a SHA-256 checksum in [`Models.swift`](https://github.com/Metzograf/lysbord/blob/main/Sources/LysbordKit/Models.swift).
 
 | Model | Core ML version | Original | License on Hugging Face |
 |---|---|---|---|
@@ -20,4 +20,4 @@ SigLIP 2 uses the vocabulary of the Gemma tokenizer. The model pages give Apache
 
 ## Name and icon
 
-The MIT license covers the code. It does not cover the name "Lichtpult" and the app icon.
+The MIT license covers the code. It does not cover the name "Lysbord" and the app icon.

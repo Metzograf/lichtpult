@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// What the sheet is about: a free message, or a crash with its report.
@@ -26,7 +26,7 @@ struct FeedbackSheet: View {
                 .accessibilityLabel(prompt)
             HStack(spacing: 4) {
                 if draft.crash == nil { Toggle(L("Add technical details"), isOn: $details).toggleStyle(.checkbox).font(.row) } else { Text(L("Crash report")).font(.rowStrong) }
-                InfoDot(L("This is everything that Lichtpult adds. Photos, file names and folders are not in it."))
+                InfoDot(L("This is everything that Lysbord adds. Photos, file names and folders are not in it."))
             }.padding(.top, 14)
             if draft.crash != nil || details {
                 ScrollView { Text(verbatim: facts).font(.system(size: 11, design: .monospaced)).foregroundStyle(Ink.muted).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(10) }
@@ -64,7 +64,7 @@ struct FeedbackSheet: View {
     }
     private var facts: String { draft.crash?.text ?? model.technicalDetails }
     private var mail: Mail {
-        Mail(subject: draft.crash.map { "Lichtpult \($0.version): crash" } ?? "Lichtpult \(AppModel.version): feedback",
+        Mail(subject: draft.crash.map { "Lysbord \($0.version): crash" } ?? "Lysbord \(AppModel.version): feedback",
              body: [written, draft.crash != nil || details ? facts : ""].filter { !$0.isEmpty }.joined(separator: "\n\n---\n") + "\n")
     }
     private func open() {
@@ -87,7 +87,7 @@ struct CrashNote: View {
         if let c = model.crash {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(L("Lichtpult quit unexpectedly")).fixedSize(horizontal: false, vertical: true)
+                    Text(L("Lysbord quit unexpectedly")).fixedSize(horizontal: false, vertical: true)
                     Button(L("View report")) { model.feedback = .init(crash: c); model.crash = nil }.buttonStyle(.plain).foregroundStyle(Ink.accent)
                 }
                 Spacer(minLength: 0)
@@ -106,7 +106,7 @@ extension AppModel {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return """
-        Lichtpult \(Self.version) (\(build)), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(ThisMac.model)
+        Lysbord \(Self.version) (\(build)), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(ThisMac.model)
         Language \(Bundle.main.preferredLocalizations.first ?? "?"), model \(activeModel.id)
         """
     }

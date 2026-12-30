@@ -1,5 +1,5 @@
 import Foundation
-@testable import LichtpultKit
+@testable import LysbordKit
 
 /// Tests the personal model on a COPY of the database with simulated preferences and real favorites. Prints only totals.
 func tasteStatistics(_ db: URL) throws {

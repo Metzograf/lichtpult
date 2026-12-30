@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// The first start in three steps: allow access to Photos, choose an image model, start.
@@ -39,7 +39,7 @@ struct Onboarding: View {
     }
 
     @ViewBuilder private var denied: some View {
-        head(L("Lichtpult cannot read your photos"), L("In System Settings, allow full access under “Photos”."))
+        head(L("Lysbord cannot read your photos"), L("In System Settings, allow full access under “Photos”."))
         actions(L("Open System Settings")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) } second: {
             Button(L("Choose folder …")) { if let u = model.pickFolder() { folder = u; next() } }.buttonStyle(PultButton())
         }

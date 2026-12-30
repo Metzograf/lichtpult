@@ -1,5 +1,5 @@
 import Foundation
-import LichtpultKit
+import LysbordKit
 
 /// Counts on a COPY of the database what is a reminder photo. Prints only totals, no photos or places.
 func purposeStatistics(_ db: URL, _ modelFolder: URL) throws {

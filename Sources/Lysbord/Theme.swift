@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// The model is the light table in a photo lab: a cool, bright surface and contact sheets.

@@ -9,6 +9,6 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 swift scripts/dmg-background.swift "$TMP" ${NOTARIZED:+plain}
 tiffutil -cathidpicheck "$TMP/background.png" "$TMP/background@2x.png" -out "$TMP/background.tiff" >/dev/null 2>&1
 mkdir -p "${DMG:h}"; rm -f "$DMG"
-${DMGBUILD:-dmgbuild} -s scripts/dmg-settings.py -D app="$APP" -D background="$TMP/background.tiff" -D plain="${NOTARIZED:-}" Lichtpult "$DMG"
+${DMGBUILD:-dmgbuild} -s scripts/dmg-settings.py -D app="$APP" -D background="$TMP/background.tiff" -D plain="${NOTARIZED:-}" Lysbord "$DMG"
 hdiutil verify -quiet "$DMG"
 echo "Packed $DMG"

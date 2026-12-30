@@ -3,11 +3,11 @@
 import AppKit
 import CoreImage
 import ImageIO
-import LichtpultKit
+import LysbordKit
 import UniformTypeIdentifiers
 
 let args = CommandLine.arguments
-guard args.count >= 3, ["stress", "create", "measure", "model", "find", "inventory", "reminder-stats", "reminder-images", "learning-stats", "blur-table", "blur-totals"].contains(args[1]) else { print("Usage: lichtpult-bench create|measure|model|find <folder>, or inventory|reminder-stats|learning-stats|blur-totals <copy of the database>"); exit(2) }
+guard args.count >= 3, ["stress", "create", "measure", "model", "find", "inventory", "reminder-stats", "reminder-images", "learning-stats", "blur-table", "blur-totals"].contains(args[1]) else { print("Usage: lysbord-bench create|measure|model|find <folder>, or inventory|reminder-stats|learning-stats|blur-totals <copy of the database>"); exit(2) }
 let folder = URL(fileURLWithPath: args[2])
 let ctx = CIContext()
 
@@ -20,7 +20,7 @@ func write(_ im: CIImage, _ name: String, _ date: Date) {
     CGImageDestinationFinalize(d)
 }
 
-let modelFolder = URL.applicationSupportDirectory.appending(path: "Lichtpult/Modelle/siglip2")
+let modelFolder = URL.applicationSupportDirectory.appending(path: "Lysbord/Modelle/siglip2")
 if args[1] == "stress" {
     // Load test with artificial vectors in the size of a real library
     var v = VectorIndex(); var items: [Item] = []; let n = Int(args[2]) ?? 24_500
@@ -68,7 +68,7 @@ if args[1] == "stress" {
     try blurTotals(folder, modelFolder)
 } else if args[1] == "create" {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data().write(to: folder.appending(path: ".lichtpult-test-folder"))
+    try Data().write(to: folder.appending(path: ".lysbord-test-folder"))
     var sources: [URL] = []
     for root in ["/Library/User Pictures/Animals", "/Library/User Pictures/Flowers", "/Library/User Pictures/Nature", "/Library/User Pictures/Sports", "/Library/User Pictures/Instruments"] {
         sources += (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: nil)) ?? []

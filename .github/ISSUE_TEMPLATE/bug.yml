@@ -20,7 +20,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Lichtpult version, macOS version and Mac
+      label: Lysbord version, macOS version and Mac
       placeholder: 1.14.0, macOS 26.6, MacBook Air M3
     validations:
       required: true

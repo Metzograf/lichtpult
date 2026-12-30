@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// Controls for the detection. Everything acts at once on the stored measurements, without a new scan.
@@ -34,7 +34,7 @@ struct SettingsView: View {
                     if let e = model.modelError { Text(e).font(.row).foregroundStyle(Ink.grease).fixedSize(horizontal: false, vertical: true) }
                 }
 
-                block(L("Learning"), info: L("Lichtpult stores numbers about the subject, measurements and the day of the photo, only on this Mac. If a photo is deleted, these stay without a link to the photo.")) { LearnSettings() }
+                block(L("Learning"), info: L("Lysbord stores numbers about the subject, measurements and the day of the photo, only on this Mac. If a photo is deleted, these stay without a link to the photo.")) { LearnSettings() }
 
                 block(L("Blur"), Fmt.pictures(model.findings[.blurred]?.count ?? 0)) {
                     LessMore(value: $model.strictness, range: 0...1, width: nil)
@@ -70,7 +70,7 @@ struct SettingsView: View {
                     Toggle(L("Load missing previews from iCloud"), isOn: $model.network).toggleStyle(.checkbox).font(.row)
                 }
 
-                block(L("Data"), info: L("Your photos are never copied. Lichtpult stores measurements, image vectors and your marks. Scenes and duplicates use vectors from Apple Vision (\(Fmt.n(model.visionCount)) × 768 values), calculated from previews of \(Fmt.n(Quality.workingEdge)) pixels.")) {
+                block(L("Data"), info: L("Your photos are never copied. Lysbord stores measurements, image vectors and your marks. Scenes and duplicates use vectors from Apple Vision (\(Fmt.n(model.visionCount)) × 768 values), calculated from previews of \(Fmt.n(Quality.workingEdge)) pixels.")) {
                     fact(L("Analyzed"), Fmt.n(model.items.count { $0.state == .analyzed }))
                     fact(L("Database"), Fmt.bytes(model.databaseBytes))
                     if model.deleted.count > 0 { fact(L("Deleted so far"), Fmt.bytes(model.deleted.bytes)) }

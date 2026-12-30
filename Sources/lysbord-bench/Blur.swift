@@ -1,5 +1,5 @@
 import Foundation
-import LichtpultKit
+import LysbordKit
 
 /// Measures everything that is stored about blur, plus the similarity to descriptions. One line per photo, with tabs.
 func blurTable(_ folder: URL, _ modelFolder: URL) async throws {

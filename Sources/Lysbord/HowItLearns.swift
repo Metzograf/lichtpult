@@ -1,4 +1,4 @@
-import LichtpultKit
+import LysbordKit
 import SwiftUI
 
 /// Shows the real calculation of the personal model, with the numbers of this library instead of a diagram.
@@ -10,7 +10,7 @@ struct HowItLearns: View {
         let t = model.learning ? model.taste : nil
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(L("How Lichtpult learns")).font(.title)
+                Text(L("How Lysbord learns")).font(.title)
                 Spacer()
                 Button(L("Done")) { model.explaining = false }.buttonStyle(PultButton()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 18)
@@ -20,11 +20,11 @@ struct HowItLearns: View {
                     if !model.learning { Text(L("Learning is off")).font(.row).padding(.bottom, 20) }
                     step(1, L("You decide"), L("If you remove many photos at once, each one counts less, because you did not judge them one by one. Extra photos from scenes do not count. They were only duplicates. In total, your decisions weigh as much as \(Fmt.n(Int(model.decidedWeight.out.rounded()))) × “Remove” and \(Fmt.n(Int(model.decidedWeight.keep.rounded()))) × “Keep”.")) { decisions }
                     step(2, L("Each photo becomes numbers"), L("Each line is one of \(Fmt.n(model.activeModel.dimensions)) numbers that \(model.activeModel.title) uses to describe the subject. Similar subjects get similar numbers. Sharpness, appeal, faces, brightness and contrast are added. The model does not see the date.")) { numbers }
-                    step(3, L("Lichtpult looks for the border"), L("Each number gets a weight until kept and removed photos are as far apart as possible (logistic regression). Favorites and unmarked photos count weakly as “Keep”. Each photo was placed by a model that had not seen that day. The two colors have separate scales.")) { border(t) }
-                    step(4, L("It checks itself"), L("While it practices, Lichtpult holds back whole days. Then it predicts what you decided on those days. It compares pairs of one kept and one removed photo. Suggestions start at \(Fmt.n(Int(Taste.minimumQuality * 100))) correct out of 100. Guessing gets 50.")) { check(t) }
-                    step(5, L("This becomes a suggestion"), L("Photos that look enough like “Remove” appear under “For you”. Favorites, possible receipts and photos from the last 30 days never do. The base value is the same for all photos. It shows which way Lichtpult leans without other clues."), last: true) { example(t) }
+                    step(3, L("Lysbord looks for the border"), L("Each number gets a weight until kept and removed photos are as far apart as possible (logistic regression). Favorites and unmarked photos count weakly as “Keep”. Each photo was placed by a model that had not seen that day. The two colors have separate scales.")) { border(t) }
+                    step(4, L("It checks itself"), L("While it practices, Lysbord holds back whole days. Then it predicts what you decided on those days. It compares pairs of one kept and one removed photo. Suggestions start at \(Fmt.n(Int(Taste.minimumQuality * 100))) correct out of 100. Guessing gets 50.")) { check(t) }
+                    step(5, L("This becomes a suggestion"), L("Photos that look enough like “Remove” appear under “For you”. Favorites, possible receipts and photos from the last 30 days never do. The base value is the same for all photos. It shows which way Lysbord leans without other clues."), last: true) { example(t) }
                     Rectangle().fill(Ink.line).frame(height: 1).padding(.vertical, 24)
-                    HStack(spacing: 4) { Text(L("Best photo in scenes")).font(.system(size: 14, weight: .semibold)); InfoDot(L("Lichtpult learns this separately. At first, a fixed rule uses sharpness, faces and appeal. The learned rule takes over only if it does better on other scenes.")) }.padding(.bottom, 8)
+                    HStack(spacing: 4) { Text(L("Best photo in scenes")).font(.system(size: 14, weight: .semibold)); InfoDot(L("Lysbord learns this separately. At first, a fixed rule uses sharpness, faces and appeal. The learned rule takes over only if it does better on other scenes.")) }.padding(.bottom, 8)
                     series
                 }.padding(28)
             }
