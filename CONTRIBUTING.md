@@ -1,6 +1,8 @@
 # Contributing
 
-Thank you for your help. For a larger change, open an issue first, so that we can discuss it before you write code. Please read the [code of conduct](CODE_OF_CONDUCT.md).
+Thank you for your help. Everybody can open an [issue](https://github.com/Metzograf/lichtpult/issues/new/choose) for a bug or an idea.
+
+Only invited collaborators can open pull requests. If you want to write code, say so in the issue. Please read the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
@@ -45,7 +47,7 @@ Set `LICHTPULT_SHOTS` to a folder, and the test version saves a picture of each 
 - Each new text needs all nine languages in `Languages/Localizable.xcstrings`. A test checks this.
 - Keep the user interface short. Put an explanation behind an info symbol.
 - Do not commit photos, databases or model files.
-- By opening a pull request, you agree that your change gets the license of this project.
+- With a pull request, you agree that your change gets the license of this project.
 
 ## Release a version
 
@@ -63,7 +65,7 @@ To test the packaging without a release, start the "Release" workflow manually o
 
 ### Sign and notarize the app
 
-The release has an ad-hoc signature until the repository has five secrets. With them, the workflow signs the app and Apple notarizes it. You need a membership in the Apple Developer Program.
+The release has an ad-hoc signature until the "release" environment of the repository has five secrets. With them, the workflow signs the app and Apple notarizes it. You need a membership in the Apple Developer Program.
 
 1. In the Xcode settings, open your account, then "Manage Certificates". Add a "Developer ID Application" certificate.
 2. Export this certificate as a `.p12` file with a password.
@@ -71,11 +73,11 @@ The release has an ad-hoc signature until the repository has five secrets. With 
 4. Set the secrets. Type the password and the two IDs when `gh` asks for them:
 
    ```bash
-   base64 -i certificate.p12 | gh secret set DEVELOPER_ID_P12
-   gh secret set DEVELOPER_ID_PASSWORD
-   base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set NOTARY_KEY
-   gh secret set NOTARY_KEY_ID
-   gh secret set NOTARY_ISSUER_ID
+   base64 -i certificate.p12 | gh secret set DEVELOPER_ID_P12 --env release
+   gh secret set DEVELOPER_ID_PASSWORD --env release
+   base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set NOTARY_KEY --env release
+   gh secret set NOTARY_KEY_ID --env release
+   gh secret set NOTARY_ISSUER_ID --env release
    ```
 
 Keep both files in a safe place. Do not add them to the repository.
