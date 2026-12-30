@@ -21,6 +21,7 @@ struct LichtpultApp: App {
                 Button(L("Open Photos library")) { Task { await model.openPhotos() } }
                 Button(L("Find New Photos")) { model.scan(tell: true) }.keyboardShortcut("r").disabled(model.scanning || model.source == nil)
             }
+            CommandGroup(replacing: .help) { Button(L("Send Feedback …")) { model.feedback = .init() } }
             CommandMenu(L("Go")) {
                 Button(L("Overview")) { model.section = .overview }.keyboardShortcut("1")
                 Button(L("Scenes")) { model.section = .series }.keyboardShortcut("2")
@@ -51,6 +52,8 @@ struct RootView: View {
         .background(Ink.table.ignoresSafeArea())
         .foregroundStyle(Ink.text).tint(Ink.accent)
         .sheet(isPresented: $model.explaining) { HowItLearns() }
+        .sheet(item: $model.feedback) { FeedbackSheet(draft: $0) }
+        .task { await model.lookForCrash() }
         .sheet(isPresented: $model.confirming) { let held = model.heldBack, skip = Set(held)
             ConfirmDelete(ids: model.out.filter { !skip.contains($0) }, held: held.count, plan: model.burstPlan) }
     }

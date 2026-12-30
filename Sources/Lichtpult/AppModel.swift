@@ -615,6 +615,9 @@ final class AppModel {
             .sorted { $0.2 > $1.2 }.prefix(5).map { ($0.0, $0.1) }
     }
     var explaining = false
+    var feedback: FeedbackDraft?
+    /// The crash that the sidebar asks about
+    var crash: CrashReport?
     /// Subjects for which the preferences are clearest
     var tasteMotifs: (out: [String], keep: [String]) {
         var sum: [String: (Float, Int)] = [:]

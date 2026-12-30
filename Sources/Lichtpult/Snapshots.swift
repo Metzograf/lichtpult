@@ -64,6 +64,27 @@ enum Snapshots {
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: "\(n).png"))
         }
+        if env["LICHTPULT_FEEDBACK"] != nil {   // Feedback, and the question after a real crash of the test app
+            for _ in 0..<25 where m.crash == nil { try? await Task.sleep(for: .seconds(1)) }
+            let c = m.crash; print("CRASH", c?.text ?? "none")
+            for (look, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: name); m.crash = c; m.section = .overview; await shot("\(look)-crash-note"); m.crash = nil
+                for (k, d) in [("feedback", FeedbackDraft()), ("report", FeedbackDraft(crash: c))] { m.feedback = d; await shot("\(look)-\(k)") { w.attachedSheet }; m.feedback = nil; try? await Task.sleep(for: .seconds(1)) }
+            }
+            // Write, press Return, then open the email with Command-Return.
+            func press(_ flags: NSEvent.ModifierFlags) {
+                guard let s = w.attachedSheet, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: s.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) else { return }
+                if !s.performKeyEquivalent(with: e) { s.sendEvent(e) }
+            }
+            for d in [FeedbackDraft(), FeedbackDraft(crash: c)] {
+                m.feedback = d; try? await Task.sleep(for: .seconds(1.5))
+                guard let t = w.attachedSheet?.firstResponder as? NSTextView else { print("NO TEXT FIELD"); continue }
+                t.insertText("Größe 1 + 1 & mehr?", replacementRange: t.selectedRange()); press([]); t.insertText("写真 #2", replacementRange: t.selectedRange())
+                try? await Task.sleep(for: .seconds(0.5)); print("TEXT", t.string.debugDescription); press(.command)
+                await shot("light-opened-\(d.crash == nil ? "feedback" : "report")") { w.attachedSheet }; m.feedback = nil; try? await Task.sleep(for: .seconds(1))
+            }
+            NSApp.terminate(nil); return
+        }
         if env["LICHTPULT_SAFETY"] != nil {   // Replace a file, delete, old folder: only in its own test folder
             await safety(m, env["LICHTPULT_FOLDER"]!, shot); NSApp.terminate(nil); return
         }

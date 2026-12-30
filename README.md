@@ -112,6 +112,8 @@ The app then makes sure that the other photos are still there.
 ## Privacy
 
 - The app has no user account and no telemetry.
+- Feedback and crash reports are optional. The app prepares an email and shows you the technical details. You send the email yourself.
+- A crash report contains the app version, the macOS version, the Mac model and the program steps before the crash. It does not contain photos, file names or folders.
 - The app stores its data in `~/Library/Application Support/Lichtpult`. It does not copy your photos.
 - The app uses the network only for these tasks:
   - It downloads the image model from Hugging Face after you choose it.

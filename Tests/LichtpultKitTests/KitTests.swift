@@ -334,6 +334,42 @@ final class KitTests: XCTestCase {
         var big = item("a"); big.width = 4000; big.height = 3000; var small = big; small.width = 300; small.height = 200
         XCTAssertTrue(im(360).isTooSmall(for: big)); XCTAssertFalse(im(1500).isTooSmall(for: big)); XCTAssertFalse(im(300).isTooSmall(for: small)); XCTAssertTrue(LoadedImage(image: nil, inCloud: true).isTooSmall(for: big))
     }
+    func testMailKeepsEveryCharacter() throws {
+        let m = Mail(subject: "Lichtpult 1.0: a & b", body: "1 + 1 = 2?\nГарно #写真\n")
+        let u = try XCTUnwrap(m.url), c = try XCTUnwrap(URLComponents(url: u, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(c.scheme, "mailto"); XCTAssertEqual(c.path, Mail.address)
+        XCTAssertEqual(c.queryItems?.map(\.value), [m.subject, m.body.replacing("\n", with: "\r\n")])
+        XCTAssertFalse(u.absoluteString.contains("+"))
+    }
+
+    /// Reports of other apps and old ones do not count, and nothing private from the full report gets into the text.
+    func testCrashReportTakesOnlyKnownFields() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "\(UUID())"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func write(_ name: String, id: String = "app", type: String = "309", at t: Double) throws {
+            let head: [String: Any] = ["bundleID": id, "bug_type": type, "app_version": "1.2", "build_version": "7", "os_version": "macOS 27.2.1 (26B131)"]
+            let deep = (0..<40).map { ["imageIndex": $0 % 2, "imageOffset": $0, "symbol": "step\($0)", "sourceFile": "/Users/secret/a.swift"] as [String: Any] }
+            let body: [String: Any] = [
+                "modelCode": "Mac16,7", "procPath": "/Users/secret/Lichtpult.app", "faultingThread": 1, "asi": ["lib": ["Fatal error: secret.jpg"]], "crashReporterKey": "secret",
+                "exception": ["type": "EXC_CRASH", "signal": "SIGABRT", "message": "secret"],
+                "usedImages": [["name": "Lichtpult", "uuid": "AB-1", "path": "/Users/secret/x"], ["name": "SwiftUI"]],
+                "threads": [["frames": []], ["name": "secret", "frames": [["imageIndex": 9, "imageOffset": 1, "symbol": "open(/Users/secret)\n"]] + deep]],
+            ]
+            let u = dir.appending(path: name)
+            try (JSONSerialization.data(withJSONObject: head) + Data("\n".utf8) + JSONSerialization.data(withJSONObject: body)).write(to: u)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: t)], ofItemAtPath: u.path)
+        }
+        func latest(_ t: Double) -> CrashReport? { CrashReport.latest(in: dir, bundleID: "app", after: Date(timeIntervalSince1970: t)) }
+        XCTAssertNil(latest(0))
+        try write("old.ips", at: 100); try write("new.ips", at: 200); try write("other.ips", id: "other", at: 300); try write("hang.ips", type: "298", at: 400); try write("text.txt", at: 500)
+        try Data("broken\n{".utf8).write(to: dir.appending(path: "broken.ips"))
+        let r = try XCTUnwrap(latest(0)); XCTAssertEqual(r.date.timeIntervalSince1970, 200); XCTAssertEqual(r.version, "1.2"); XCTAssertNil(latest(200))
+        XCTAssertFalse(r.text.contains("secret"), r.text); XCTAssertFalse(r.text.contains("/Users"))
+        XCTAssertTrue(r.text.hasPrefix("Lichtpult 1.2 (7), macOS 27.2.1 (26B131), Mac16,7\nEXC_CRASH SIGABRT")); XCTAssertTrue(r.text.contains("Build AB-1"))
+        XCTAssertTrue(r.text.contains("1 Lichtpult 0 step0")); XCTAssertEqual(r.text.split(separator: "\n").count, 3 + 16)
+        XCTAssertLessThan(try XCTUnwrap(Mail(subject: "", body: r.text).url).absoluteString.count, 4000)
+    }
+
     /// Each text is translated into each language and has the same placeholders everywhere.
     func testEveryTextIsTranslated() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

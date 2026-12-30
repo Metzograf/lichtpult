@@ -30,6 +30,7 @@ struct Sidebar: View {
                     ForEach([Finding.bigVideo]) { f in row(.finding(f), f.title, f.icon, model.findings[f]?.count ?? 0) }
                 }.padding(.horizontal, 10)
             }.scrollIndicators(.never)
+            CrashNote()
             ScanStatus()
             TrayRow()
         }

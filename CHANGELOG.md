@@ -9,6 +9,7 @@ This project uses [Semantic Versioning](https://semver.org). Each version has a 
 - A first start in three steps: allow access to your photos, choose an image model, start the scan. The model loads in the background.
 - The sidebar shows the progress of the model download.
 - Disk image with instructions for the first start.
+- Feedback by email. After a crash, the app asks one time if you want to send a report. You see the full text and send it yourself.
 
 ### Security
 

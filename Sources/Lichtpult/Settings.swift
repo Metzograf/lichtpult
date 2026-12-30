@@ -77,6 +77,8 @@ struct SettingsView: View {
                     Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([AppModel.support]) }.buttonStyle(PultButton())
                 }
 
+                block(L("Feedback")) { Button(L("Send feedback …")) { model.feedback = .init() }.buttonStyle(PultButton()) }
+
                 HStack {
                     Spacer()
                     Button(L("Reset sliders")) { model.tuning = .init(); model.strictness = 0.5; model.purposeOptions = .init() }
