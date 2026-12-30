@@ -1,6 +1,8 @@
 # Security
 
-Report a security problem in private: open the "Security" tab of this repository and click "Report a vulnerability". Do not open a public issue.
+Report a security problem in private: open the "Security" tab of this repository and click "Report a vulnerability". Do not open a public issue. If you cannot use GitHub, write to lichtpult@metzograf.de.
+
+We try to answer in one week. This is a small project without a reward program.
 
 These problems are especially important:
 

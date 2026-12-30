@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your help. For a larger change, open an issue first, so that we can discuss it before you write code.
+Thank you for your help. For a larger change, open an issue first, so that we can discuss it before you write code. Please read the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
@@ -41,10 +41,11 @@ Set `LICHTPULT_SHOTS` to a folder, and the test version saves a picture of each 
 ## Rules
 
 - The app deletes only photos that the user confirmed. A change to `moveToTrash` or `Burst.swift` needs a test.
-- Nothing leaves the Mac. Do not add telemetry.
+- The app sends nothing on its own. Do not add telemetry.
 - Each new text needs all nine languages in `Languages/Localizable.xcstrings`. A test checks this.
 - Keep the user interface short. Put an explanation behind an info symbol.
 - Do not commit photos, databases or model files.
+- By opening a pull request, you agree that your change gets the license of this project.
 
 ## Release a version
 
