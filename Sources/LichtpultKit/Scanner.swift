@@ -26,14 +26,14 @@ public struct PhotoScanner: Sendable {
         // Eine plötzlich leere Quelle heißt eher „Zugriff weg“ als „alles gelöscht“. Dann nichts vergessen.
         if !missing.isEmpty, !listed.isEmpty { 
             // Fehlt auf einmal viel, wurde eher die Mediathek gewechselt: nur ausblenden, Auswertung behalten.
-            if missing.count <= max(50, known.count / 10) { try store.forget(missing) }
+            if missing.count <= max(50, known.count / 10) { try store.forget(source.confirmedMissing(missing)) }
             await gone(missing)
         }
 
         let todo = listed.filter { i in
-            guard let k = known[i.id], k.modified == i.modified else { return true }
+            guard let k = known[i.id], isUnchanged(k, i) else { return true }
             if k.favorite != i.favorite { return true }
-            if k.needsBetterPreview || k.state == .failed { return network }
+            if k.needsBetterPreview || k.state == .failed { return network || (!source.isPhotosLibrary && k.state == .cloudOnly) }
             return siglip != nil && !withSiglip.contains(i.id)
         }
         var p = ScanProgress(); p.total = listed.count; p.done = listed.count - todo.count
@@ -63,13 +63,15 @@ public struct PhotoScanner: Sendable {
         await update(batch, p)
     }
 
+    private func isUnchanged(_ a: Item, _ b: Item) -> Bool { source.isPhotosLibrary ? a.modified == b.modified : a.isSameFile(as: b) }
+
     /// Vorhandene Ergebnisse werden nur durch bessere ersetzt: Lässt sich ein Bild gerade nicht laden, bleibt der alte Stand.
     func analyze(_ input: Item, known: Item?, embedded: Bool) async -> (Item, [Store.VectorKind: [Float]]) {
         var item = input
         // Im Ordner kann unter demselben Pfad ein anderes Bild liegen, dann gilt der alte Stand nicht mehr.
-        var old = known?.state == .analyzed && (source.isPhotosLibrary || known?.modified == input.modified) ? known : nil
+        var old = known?.state == .analyzed && (source.isPhotosLibrary || known.map { isUnchanged($0, input) } == true) ? known : nil
         old?.favorite = input.favorite
-        if let old, old.modified == input.modified, !(old.needsBetterPreview && network) {
+        if let old, isUnchanged(old, input), !(old.needsBetterPreview && network) {
             // Das Bild ist unverändert ausgewertet, es fehlt höchstens der Vektor des gewählten Modells.
             guard let siglip, !embedded, let cg = await source.image(item.id, edge: Quality.workingEdge, network: network).image,
                   let e = try? siglip.embed(image: cg) else { return (old, [:]) }
@@ -78,6 +80,7 @@ public struct PhotoScanner: Sendable {
         if item.bytes == 0 { item.bytes = source.bytes(of: item.id) }
         let loaded = await source.image(item.id, edge: Quality.workingEdge, network: network)
         guard let cg = loaded.image else { if let old { return (old, [:]) }; item.state = loaded.inCloud ? .cloudOnly : .failed; return (item, [:]) }
+        source.complete(&item)
         guard let out = await VisionAnalyzer.analyze(cg, isVideo: item.kind == .video) else { if let old { return (old, [:]) }; item.state = .failed; return (item, [:]) }
         item.metrics = out.metrics; item.state = .analyzed
         var v: [Store.VectorKind: [Float]] = [:]

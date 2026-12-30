@@ -75,7 +75,7 @@ public final class SigLIP: @unchecked Sendable {
         for f in model.files {
             let base = before, target = tmp.appending(path: f.path)
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try await Downloader(target: target) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
+            try await Downloader(target: target, limit: f.bytes) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
             guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: L("\(f.path) has a wrong checksum. Nothing was installed.")) }
             if f.path.hasSuffix(".zip") { try unzip(target, to: tmp.appending(path: f.path + ".d")) }
             before += f.bytes
@@ -131,9 +131,9 @@ public final class SigLIP: @unchecked Sendable {
     }
 
     private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-        let target: URL; let tick: @Sendable (Int64) -> Void
+        let target: URL, limit: Int64; let tick: @Sendable (Int64) -> Void
         var c: CheckedContinuation<Void, Error>?; var moveError: Error?
-        init(target: URL, tick: @escaping @Sendable (Int64) -> Void) { self.target = target; self.tick = tick }
+        init(target: URL, limit: Int64, tick: @escaping @Sendable (Int64) -> Void) { self.target = target; self.limit = limit; self.tick = tick }
         func run(_ u: URL) async throws {
             let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
             defer { s.finishTasksAndInvalidate() }
@@ -148,9 +148,13 @@ public final class SigLIP: @unchecked Sendable {
                 try FileManager.default.moveItem(at: l, to: target)
             } catch { moveError = error }
         }
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten t: Int64, totalBytesExpectedToWrite: Int64) { tick(t) }
+        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten t: Int64, totalBytesExpectedToWrite: Int64) {
+            // Mehr als angekündigt kann nicht die richtige Datei sein. Nicht erst die Platte füllen.
+            guard t <= limit else { moveError = Failure(errorDescription: L("\(target.lastPathComponent) has a wrong checksum. Nothing was installed.")); downloadTask.cancel(); return }
+            tick(t)
+        }
         func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) {
-            if let e = e ?? moveError { c?.resume(throwing: e) } else { c?.resume() }
+            if let e = moveError ?? e { c?.resume(throwing: e) } else { c?.resume() }
             c = nil
         }
     }

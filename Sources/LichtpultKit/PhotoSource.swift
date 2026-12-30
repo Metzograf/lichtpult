@@ -30,6 +30,17 @@ public protocol PhotoSource: Sendable {
     func replaced(among items: [Item]) -> [String]
     /// Aktueller Stand, nicht der vom letzten Scan
     func favorites(among ids: [String]) -> Set<String>
+    /// Welche nicht mehr gelisteten Bilder sind wirklich weg und nicht bloß gerade unlesbar?
+    func confirmedMissing(_ ids: [String]) -> [String]
+    /// Trägt nach, was beim Auflisten fehlte, weil der Inhalt noch in der Cloud lag.
+    func complete(_ item: inout Item)
+    /// Gleicht ein Cloud-Dienst diesen Ort ab, sodass Löschen auch andere Geräte trifft?
+    var isSynced: Bool { get }
+}
+public extension PhotoSource {
+    func confirmedMissing(_ ids: [String]) -> [String] { ids }
+    func complete(_ item: inout Item) {}
+    var isSynced: Bool { isPhotosLibrary }
 }
 
 public struct TrashError: LocalizedError { public let errorDescription: String? }
@@ -223,18 +234,24 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
             guard let v = try? u.resourceValues(forKeys: keys), v.isRegularFile == true, let t = v.contentType else { continue }
             let isVideo = t.conforms(to: .movie)
             guard isVideo || t.conforms(to: .image) else { continue }
-            var w = 0, h = 0, date = v.creationDate
-            if !isVideo, let s = CGImageSourceCreateWithURL(u as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any] {
-                w = p[kCGImagePropertyPixelWidth] as? Int ?? 0; h = p[kCGImagePropertyPixelHeight] as? Int ?? 0
-                if let x = p[kCGImagePropertyExifDictionary] as? [CFString: Any], let d = x[kCGImagePropertyExifDateTimeOriginal] as? String { date = Self.exif.date(from: d) ?? date }
-            }
             let n = u.lastPathComponent
-            out.append(Item(id: u.path, name: n, created: date, modified: v.contentModificationDate, width: w, height: h,
-                            bytes: Int64(v.fileSize ?? 0), kind: isVideo ? .video : .photo,
-                            screenshot: Self.screenshots.contains(where: n.hasPrefix)))
+            var item = Item(id: u.path, name: n, created: v.creationDate, modified: v.contentModificationDate, width: 0, height: 0,
+                            bytes: FileFacts.size(v.fileSize), kind: isVideo ? .video : .photo,
+                            screenshot: Self.screenshots.contains(where: n.hasPrefix))
+            // Was nur in der Cloud liegt, bleibt hier zu: Schon die Maße zu lesen würde es herunterladen.
+            if !FileFacts.isDataless(u.path) { complete(&item) }
+            out.append(item)
         }
         return out.sorted { ($0.created ?? .distantPast) < ($1.created ?? .distantPast) }
     }
+    public func complete(_ item: inout Item) {
+        guard item.kind == .photo, item.width == 0, let s = CGImageSourceCreateWithURL(URL(fileURLWithPath: item.id) as CFURL, nil),
+              let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any] else { return }
+        item.width = p[kCGImagePropertyPixelWidth] as? Int ?? 0; item.height = p[kCGImagePropertyPixelHeight] as? Int ?? 0
+        if let x = p[kCGImagePropertyExifDictionary] as? [CFString: Any], let d = x[kCGImagePropertyExifDateTimeOriginal] as? String { item.created = Self.exif.date(from: d) ?? item.created }
+    }
+    /// iCloud Drive meldet macOS selbst, andere Dienste liegen seit macOS 12 unter Library/CloudStorage.
+    public var isSynced: Bool { FileManager.default.isUbiquitousItem(at: root) || root.resolvingSymlinksInPath().path.contains("/Library/CloudStorage/") }
     /// So nennt macOS Bildschirmfotos in den Sprachen, die Lichtpult spricht.
     static let screenshots = ["Screenshot", "Screen Shot", "Bildschirmfoto", "Captura de pantalla", "Capture d", "Знімок екрана", "Знімок", "Снимок экрана", "截屏", "截圖", "スクリーンショット", "स्क्रीनशॉट"]
     public static let exif: DateFormatter = {
@@ -242,16 +259,18 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
     }()
 
     public func bytes(of id: String) -> Int64 {
-        Int64((try? URL(fileURLWithPath: id).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        FileFacts.size(try? URL(fileURLWithPath: id).resourceValues(forKeys: [.fileSizeKey]).fileSize)
     }
 
     public func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage {
+        if !network, FileFacts.isDataless(id) { return LoadedImage(image: nil, inCloud: true) }
         let u = URL(fileURLWithPath: id)
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: edge]
         if let s = CGImageSourceCreateWithURL(u as CFURL, nil), CGImageSourceGetCount(s) > 0 {
             return LoadedImage(image: CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary), inCloud: false)
         }
-        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u))
+        // Eine Filmdatei darf auf andere Dateien oder Server verweisen. Solchen Verweisen folgt Lichtpult nicht.
+        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u, options: [AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)]))
         g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: edge, height: edge)
         return LoadedImage(image: try? await g.image(at: .zero).image, inCloud: false)
     }
@@ -259,14 +278,26 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
     public func replaced(among items: [Item]) -> [String] {
         items.filter { i in
             var u = URL(fileURLWithPath: i.id); u.removeAllCachedResourceValues()
-            return (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { d in abs(d.timeIntervalSince(i.modified ?? .distantPast)) > 0.001 } ?? true
+            guard let v = try? u.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]), v.isRegularFile == true, let d = v.contentModificationDate else { return true }
+            return abs(d.timeIntervalSince(i.modified ?? .distantPast)) > 0.001 || FileFacts.size(v.fileSize) != i.bytes
         }.map(\.id)
     }
 
     public func bursts(_ keys: Set<String>) -> [String: BurstState] { [:] }
     public func moveToTrash(_ ids: [String]) async throws -> TrashResult {
-        _ = try await NSWorkspace.shared.recycle(ids.map { URL(fileURLWithPath: $0) })
-        return TrashResult(gone: Set(ids.filter { !FileManager.default.fileExists(atPath: $0) }))
+        // Direkt davor: Unter jedem Pfad liegt eine echte Datei, und zwar in diesem Ordner und nicht hinter einer Verknüpfung.
+        guard ids.allSatisfy({ FileFacts.presence($0) == .file && FileFacts.isInside($0, root) }) else {
+            throw TrashError(errorDescription: L("Nothing was deleted because some files changed. Please look through the tray again."))
+        }
+        let urls = ids.map { URL(fileURLWithPath: $0) }
+        // Scheitert nur ein Teil, meldet macOS einen Fehler und trotzdem, was schon im Papierkorb liegt.
+        let (moved, error): (Set<URL>, (any Error)?) = await withCheckedContinuation { c in
+            NSWorkspace.shared.recycle(urls) { new, e in c.resume(returning: (Set(new.keys), e)) }
+        }
+        let gone = zip(ids, urls).filter { id, u in FileFacts.presence(id) == .missing && (error == nil || moved.contains(u)) }.map(\.0)
+        if let error, gone.isEmpty { throw error }
+        return TrashResult(gone: Set(gone))
     }
+    public func confirmedMissing(_ ids: [String]) -> [String] { ids.filter { FileFacts.presence($0) == .missing } }
     public func favorites(among ids: [String]) -> Set<String> { [] }
 }

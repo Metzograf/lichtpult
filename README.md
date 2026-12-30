@@ -110,6 +110,7 @@ The settings also show a larger model, "SigLIP 2 So400m" (1.57 GB). We did not t
 - Deleted photos go to "Recently Deleted" in the Photos app. You can restore them there for up to 30 days.
 - iCloud storage becomes free only after the photos leave "Recently Deleted".
 - If you use a folder, the files go to the Trash.
+- If a cloud service synchronizes the folder, the files also disappear from your other devices.
 
 ### Burst photos
 
@@ -130,6 +131,8 @@ The app then makes sure that the other photos are still there.
   - It downloads an AI model from Hugging Face when you click the button.
   - It gets a larger version of a photo from iCloud when you open the large view.
   - It gets missing previews from iCloud during a scan. This option is off by default.
+- A folder can be in iCloud Drive or in a different cloud service. The app obeys the same rules for photos that are not on your Mac.
+- If you reset what the app learned, the app removes this data from its database. This applies only to the library or folder that is open. Backups can still contain the data.
 
 ## How the app works
 

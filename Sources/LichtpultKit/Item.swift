@@ -41,6 +41,10 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
         state == .cloudOnly || (state == .analyzed && (metrics?.analyzedPixels ?? 0) < 300 && max(width, height) >= 300)
     }
 
+    /// Im Ordner ist der Pfad die Kennung. Ob dort noch dieselbe Datei liegt, zeigen erst Datum und Größe zusammen:
+    /// Umbenennen und Entpacken lassen das Datum oft stehen.
+    public func isSameFile(as o: Item) -> Bool { modified == o.modified && bytes == o.bytes }
+
     public init(id: String, name: String, created: Date?, modified: Date?, width: Int, height: Int,
                 bytes: Int64 = 0, kind: Kind = .photo, duration: Double = 0, favorite: Bool = false,
                 screenshot: Bool = false, burst: String? = nil) {

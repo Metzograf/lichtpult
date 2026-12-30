@@ -110,7 +110,7 @@ struct LearnSettings: View {
         .confirmationDialog(L("Reset what was learned?"), isPresented: $asking) {
             Button(L("Reset"), role: .destructive) { model.forgetLessons() }
             Button(L("Cancel"), role: .cancel) {}
-        } message: { Text(L("Your photos and the tray do not change.")) }
+        } message: { Text(Fmt.text(L("This resets only the library or folder that is open now."), L("Your photos and the tray do not change."))) }
     }
     private var taste: String {
         guard let t = model.taste else { return L("Not enough decisions yet") }

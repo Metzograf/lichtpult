@@ -4,17 +4,18 @@ import SwiftUI
 struct Thumb: View {
     @Environment(AppModel.self) private var model
     let id: String; var edge = 400; var fit = false
-    @State private var image: NSImage?
+    @State private var loaded: (version: String, image: NSImage)?
     @State private var failed = false
     var body: some View {
-        let shown = image ?? model.cached(id, edge)
+        let version = model.version(id)
+        let shown = (loaded?.version == version ? loaded?.image : nil) ?? model.cached(id, edge)
         Color.clear.overlay {
             if let shown { Image(nsImage: shown).resizable().aspectRatio(contentMode: fit ? .fit : .fill) }
             else { Ink.sunken.overlay { if failed { Image(systemName: "icloud.slash").foregroundStyle(Ink.muted) } } }
         }
         .clipped()
         .overlay { if !fit { Rectangle().strokeBorder(Ink.text.opacity(0.09), lineWidth: 1) } }
-        .task(id: id) { image = await model.thumbnail(id, edge); failed = image == nil }
+        .task(id: version) { let i = await model.thumbnail(id, edge); if Task.isCancelled { return }; loaded = i.map { (version, $0) }; failed = i == nil }
     }
 }
 

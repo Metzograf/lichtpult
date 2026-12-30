@@ -20447,6 +20447,59 @@
         }
       }
     },
+    "This resets only the library or folder that is open now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das gilt nur für die Mediathek oder den Ordner, der gerade geöffnet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se aplica a la fototeca o carpeta que está abierta ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela ne concerne que la photothèque ou le dossier actuellement ouvert."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це стосується лише медіатеки або папки, яка зараз відкрита."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это касается только медиатеки или папки, открытой сейчас."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这只适用于当前打开的图库或文件夹。"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह सिर्फ़ अभी खुली लाइब्रेरी या फ़ोल्डर पर लागू होता है।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対象は、現在開いているライブラリまたはフォルダのみです。"
+          }
+        }
+      }
+    },
     "Tickets and boarding passes": {
       "extractionState": "manual",
       "localizations": {

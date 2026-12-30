@@ -1,4 +1,5 @@
 import CoreGraphics
+import SQLite3
 import XCTest
 @testable import LichtpultKit
 
@@ -137,6 +138,74 @@ final class KitTests: XCTestCase {
         let now = try store.items().first { $0.id == "a" }
         XCTAssertNotEqual(now?.state, .analyzed); XCTAssertEqual(now?.modified, other.modified)
     }
+    // MARK: Sicherheit
+
+    private func temporaryFolder() throws -> URL {
+        let u = FileManager.default.temporaryDirectory.appending(path: "lichtpult-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
+    }
+    /// Umbenennen lässt das Datum stehen. Dann verrät nur die Größe, dass unter dem Pfad ein anderes Bild liegt.
+    func testSwappedFileWithSameDateLosesDeletionMark() async throws {
+        let store = try Store(url: try temporaryFolder().appending(path: "a.sqlite"))
+        var a = item("a"); a.modified = Date(timeIntervalSince1970: 1)
+        try store.save([(a, [.vision: vec(1, 0)])]); try store.setMarks(["a": "out"])
+        var other = a; other.bytes = 11; other.state = .pending; other.metrics = nil
+        try await PhotoScanner(source: Fake(isPhotosLibrary: false, items: [other]), store: store, siglip: nil, network: false).run(known: ["a": a], withSiglip: [], gone: { _ in }, update: { _, _ in })
+        XCTAssertTrue(try store.marks().isEmpty); XCTAssertEqual(try store.vectors(.vision).count, 0); XCTAssertEqual(try store.items()[0].bytes, 11)
+    }
+    func testReplacedSeesSizeDateAndLinks() throws {
+        let dir = try temporaryFolder(), f = dir.appending(path: "a.jpg"), day = Date(timeIntervalSince1970: 1_700_000_000), lib = FolderLibrary(root: dir)
+        func write(_ n: Int) throws { try Data(repeating: 1, count: n).write(to: f); try FileManager.default.setAttributes([.modificationDate: day], ofItemAtPath: f.path) }
+        try write(10); var i = item(f.path); i.modified = day; i.bytes = 10
+        XCTAssertEqual(lib.replaced(among: [i]), [])
+        try write(11); XCTAssertEqual(lib.replaced(among: [i]), [f.path])
+        try FileManager.default.removeItem(at: f); XCTAssertEqual(lib.replaced(among: [i]), [f.path])
+    }
+    /// Wird ein Unterordner nach dem Scan zur Verknüpfung, darf Löschen ihr nicht nach draußen folgen.
+    func testTrashRefusesAnythingOutsideTheFolder() async throws {
+        let dir = try temporaryFolder(), outside = try temporaryFolder(), fm = FileManager.default
+        let real = outside.appending(path: "a.jpg"); try Data([1]).write(to: real)
+        try fm.createSymbolicLink(at: dir.appending(path: "unter"), withDestinationURL: outside)
+        try fm.createSymbolicLink(at: dir.appending(path: "link.jpg"), withDestinationURL: real)
+        try fm.createDirectory(at: dir.appending(path: "ordner.jpg"), withIntermediateDirectories: true)
+        for bad in ["unter/a.jpg", "link.jpg", "ordner.jpg", "fehlt.jpg"].map({ dir.appending(path: $0).path }) + [real.path] {
+            do { _ = try await FolderLibrary(root: dir).moveToTrash([bad]); XCTFail(bad) } catch {}
+        }
+        XCTAssertTrue(fm.fileExists(atPath: real.path)); XCTAssertTrue(fm.fileExists(atPath: dir.appending(path: "ordner.jpg").path))
+        XCTAssertTrue(FileFacts.isInside(dir.appending(path: "x/a.jpg").path, dir)); XCTAssertFalse(FileFacts.isInside(dir.path + "2/a.jpg", dir))
+    }
+    func testFolderDatabasesDoNotCollide() throws {
+        let a = URL(fileURLWithPath: "/Users/anna/Pictures/av"), b = URL(fileURLWithPath: "/Users/anna/Pictures/o8")
+        XCTAssertEqual(FolderDatabase.oldName(a), FolderDatabase.oldName(b)); XCTAssertNotEqual(FolderDatabase.name(a), FolderDatabase.name(b)); XCTAssertEqual(FolderDatabase.name(a), FolderDatabase.name(a))
+    }
+    func testOldFolderDatabaseIsAdoptedOnlyByItsOwner() throws {
+        let support = try temporaryFolder(), a = URL(fileURLWithPath: "/Users/anna/Pictures/av"), b = URL(fileURLWithPath: "/Users/anna/Pictures/o8")
+        do { let s = try Store(url: support.appending(path: FolderDatabase.oldName(a) + ".sqlite")); try s.save([(item(a.path + "/x.jpg"), [:])]); try s.setMarks([a.path + "/x.jpg": "keep"]) }
+        func new(_ u: URL) -> URL { support.appending(path: FolderDatabase.name(u) + ".sqlite") }
+        FolderDatabase.adoptOld(b, in: support); XCTAssertFalse(FileManager.default.fileExists(atPath: new(b).path))
+        FolderDatabase.adoptOld(a, in: support); XCTAssertEqual(try Store(url: new(a)).marks(), [a.path + "/x.jpg": "keep"])
+    }
+    /// „Zurücksetzen“ und „Vergessen“ gelten auch für die Dateien neben der Datenbank.
+    func testForgottenDataLeavesNoTraceOnDisk() throws {
+        let u = try temporaryFolder().appending(path: "a.sqlite"), s = try Store(url: u)
+        try s.save((0..<50).map { (item("GEHEIM-\($0)"), [.siglip: vec(1, 0)]) })
+        try s.learn((0..<50).map { Lesson(id: "LEKTION-\($0)", keep: true, vector: vec(1, 0)) }, kind: .siglip)
+        func traces(_ t: String) throws -> Bool { try ["", "-wal"].contains { try Data(contentsOf: URL(fileURLWithPath: u.path + $0)).range(of: Data(t.utf8)) != nil } }
+        XCTAssertTrue(try traces("GEHEIM-")); XCTAssertTrue(try traces("LEKTION-"))
+        try s.forget((0..<50).map { "GEHEIM-\($0)" }); XCTAssertFalse(try traces("GEHEIM-"))
+        try s.forgetLessons(); XCTAssertFalse(try traces("LEKTION-"))
+    }
+    func testDamagedRowsDoNotCrash() throws {
+        let u = try temporaryFolder().appending(path: "a.sqlite"); do { _ = try Store(url: u) }
+        var db: OpaquePointer?; sqlite3_open(u.path, &db)
+        XCTAssertEqual(sqlite3_exec(db, "INSERT INTO items VALUES('a', x''); INSERT INTO vectors VALUES(NULL, 'vision', x''); INSERT INTO marks VALUES(NULL, 'out')", nil, nil, nil), SQLITE_OK); sqlite3_close(db)
+        let s = try Store(url: u); XCTAssertTrue(try s.items().isEmpty); XCTAssertEqual(try s.vectors(.vision).count, 0); XCTAssertEqual(try s.marks().count, 1)
+    }
+    func testOnlyTrulyMissingFilesAreForgotten() throws {
+        let dir = try temporaryFolder(), f = dir.appending(path: "da.jpg"); try Data([1]).write(to: f)
+        XCTAssertEqual(FolderLibrary(root: dir).confirmedMissing([f.path, dir.path + "/weg.jpg", dir.path + "/weg/a.jpg"]), [dir.path + "/weg.jpg", dir.path + "/weg/a.jpg"])
+        XCTAssertEqual(FileFacts.size(.max), 1 << 50); XCTAssertEqual(FileFacts.size(nil), 0); XCTAssertEqual(FileFacts.size(5_000_000_000), 5_000_000_000)
+    }
+
     func testVectorRemoveKeepsOthersIntact() {
         var v = VectorIndex(); v.set("a", vec(1, 0)); v.set("b", vec(0, 1)); v.set("c", vec(1, 1))
         v.remove("a"); v.remove("fehlt"); XCTAssertNil(v.vector("a")); XCTAssertEqual(v.vector("b"), vec(0, 1)); XCTAssertEqual(v.vector("c"), vec(1, 1))

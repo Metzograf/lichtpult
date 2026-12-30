@@ -184,8 +184,8 @@ final class AppModel {
     }
 
     private func open(folder: URL) {
-        let key = folder.path.utf8.reduce(UInt64(5381)) { $0 &* 33 ^ UInt64($1) }
-        open(FolderLibrary(root: folder), db: "ordner-\(String(key, radix: 36))")
+        if !confirming, !deleting { FolderDatabase.adoptOld(folder, in: Self.support) }
+        open(FolderLibrary(root: folder), db: FolderDatabase.name(folder))
     }
 
     private func open(_ s: any PhotoSource, db: String) {
@@ -199,6 +199,8 @@ final class AppModel {
         trainTask?.cancel(); decisions = [:]; preferences = [:]; taste = nil; pickRule = nil; tasteValues = [:]; forYou = []; questions = []; newSince = 0; pick = .init(); stash = [:]; undoDecisions = []; seriesOf = [:]
         thumbs.removeAllObjects()
         do {
+            // Messwerte und Vektoren gehen andere Benutzer dieses Macs nichts an.
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: Self.support.path)
             let st = try Store(url: Self.support.appending(path: "\(db).sqlite"))
             store = st
             items = try st.items(); marks = try st.marks().compactMapValues(Mark.init)
@@ -216,7 +218,7 @@ final class AppModel {
 
     /// `tell`: Wer selbst auf den Knopf drückt, bekommt am Ende gesagt, was dabei herauskam.
     func scan(tell: Bool = false) {
-        guard let source, let store, !scanning else { return }
+        guard let source, let store, !scanning, !deleting else { return }
         scanning = true; scanError = nil; recent = []
         let scanner = PhotoScanner(source: source, store: store, siglip: siglip, network: network)
         let known = byID, have = Set(clip.ids), run = generation
@@ -245,9 +247,9 @@ final class AppModel {
         progress = p
         for (i, v) in batch {
             // Im Ordner kann unter demselben Namen jetzt ein anderes Bild liegen. Die alte Markierung gilt dafür nicht.
-            if source?.isPhotosLibrary == false, let old = byID[i.id], old.modified != i.modified {
+            if source?.isPhotosLibrary == false, let old = byID[i.id], !old.isSameFile(as: i) {
                 if isOut(i.id) { set([i.id: nil], undoable: false) }
-                vision.remove(i.id); clip.remove(i.id)
+                vision.remove(i.id); clip.remove(i.id); replacedFile(i.id)
             }
             byID[i.id] = i
             if let f = v[.vision] { vision.set(i.id, f) }
@@ -257,6 +259,11 @@ final class AppModel {
         let fresh = stride(from: 0, to: batch.count, by: 14).map { batch[$0].0 }.filter { $0.state == .analyzed }.map(\.id)
         recent = Array((fresh + recent.filter { !fresh.contains($0) }).prefix(24))
         if !batch.isEmpty { items = Array(byID.values); searchable = clip.count; derive(after: 2, keepPending: true) }
+    }
+    /// Auch Rückgängig und Gelerntes galten dem alten Bild. Wie in der Datenbank bleibt nur ein „Behalten“.
+    private func replacedFile(_ id: String) {
+        undoStack = undoStack.map { $0.filter { $0.key != id } }; undoDecisions = undoDecisions.map { $0.filter { $0.key != id } }
+        before[id] = nil; stash[id] = nil; decisions[id] = nil; lessons.removeAll { $0.id == id }
     }
     private func dropped(_ ids: [String], _ run: Int? = nil) {
         guard run == nil || run == generation else { return }
@@ -752,14 +759,17 @@ final class AppModel {
 
     // MARK: Bilder
 
-    func cached(_ id: String, _ edge: Int) -> NSImage? { thumbs.object(forKey: "\(id)#\(edge)" as NSString) }
+    /// Ändert sich, sobald unter derselben Kennung ein anderes Bild liegt. Sonst entschiede man nach der alten Vorschau über die neue Datei.
+    func version(_ id: String) -> String { "\(id)#\(byID[id]?.modified?.timeIntervalSinceReferenceDate ?? 0)#\(byID[id]?.bytes ?? 0)" }
+    func cached(_ id: String, _ edge: Int) -> NSImage? { thumbs.object(forKey: "\(version(id))#\(edge)" as NSString) }
     func thumbnail(_ id: String, _ edge: Int) async -> NSImage? {
         if let c = cached(id, edge) { return c }
         guard let source else { return nil }
+        let key = "\(version(id))#\(edge)" as NSString
         let r = await Task.detached(priority: .userInitiated) { await source.image(id, edge: edge, network: false) }.value
         guard let cg = r.image else { return nil }
         let im = NSImage(cgImage: cg, size: .init(width: cg.width, height: cg.height))
-        thumbs.setObject(im, forKey: "\(id)#\(edge)" as NSString, cost: cg.width * cg.height * 4)
+        thumbs.setObject(im, forKey: key, cost: cg.width * cg.height * 4)
         return im
     }
     func large(_ id: String, network: Bool) async -> LoadedImage {

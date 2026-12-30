@@ -4,19 +4,19 @@ import SwiftUI
 struct LoupeView: View {
     @Environment(AppModel.self) private var model
     private enum Cloud { case none, loading, failed }
-    @State private var shown: (id: String, image: NSImage)?
+    @State private var shown: (version: String, image: NSImage)?
     @State private var cloud = Cloud.none
     @State private var retry = 0
     @State private var similar: [String] = []
     @FocusState private var focus: Bool
     var body: some View {
         if let id = model.loupeID, let item = model.byID[id] {
-            let verdict = model.verdict(id)
+            let verdict = model.verdict(id), version = model.version(id)
             HStack(spacing: 0) {
                 ZStack {
                     Ink.sunken
                     // Das Bild bleibt hier immer unverändert sichtbar, die Entscheidung zeigt nur der Rahmen.
-                    if let im = (shown?.id == id ? shown?.image : nil) ?? model.cached(id, 400) {
+                    if let im = (shown?.version == version ? shown?.image : nil) ?? model.cached(id, 400) {
                         Image(nsImage: im).resizable().aspectRatio(contentMode: .fit).clipShape(.rect(cornerRadius: 4))
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(verdict.color, lineWidth: 3).padding(-8).opacity(verdict == .open ? 0 : 1).animation(.easeOut(duration: 0.15), value: verdict) }
                             .padding(.horizontal, 64).padding(.vertical, 56)
@@ -47,14 +47,14 @@ struct LoupeView: View {
             .onKeyPress("x") { model.toggle(id); return .handled }
             .onKeyPress("k") { model.keep(id); return .handled }
             .task(id: id) { similar = model.similar(to: id) }
-            .task(id: "\(id)#\(retry)") { await load(item) }
+            .task(id: "\(version)#\(retry)") { await load(item, version) }
         }
     }
 
     /// Erst zeigen, was auf dem Mac liegt. Ist das zu klein, kommt von selbst eine mittlere Fassung aus iCloud.
-    private func load(_ item: Item) async {
+    private func load(_ item: Item, _ version: String) async {
         cloud = .none
-        func show(_ c: CGImage) { shown = (item.id, NSImage(cgImage: c, size: .init(width: c.width, height: c.height))) }
+        func show(_ c: CGImage) { shown = (version, NSImage(cgImage: c, size: .init(width: c.width, height: c.height))) }
         let local = await model.large(item.id, network: false)
         guard !Task.isCancelled else { return }
         if let c = local.image { show(c) }

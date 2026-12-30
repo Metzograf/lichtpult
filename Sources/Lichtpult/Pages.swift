@@ -416,7 +416,10 @@ struct ConfirmDelete: View {
                 if library {
                     fact(L("Also on your other devices"), "icloud")
                     HStack(spacing: 4) { fact(L("Can be restored for up to 30 days"), "clock.arrow.circlepath"); InfoDot(L("Until then they are in the Photos app under “Recently Deleted”. iCloud storage becomes free only after they are gone from there too.")) }
-                } else { fact(L("To the Trash on this Mac"), "trash") }
+                } else {
+                    fact(L("To the Trash on this Mac"), "trash")
+                    if model.source?.isSynced == true { fact(L("Also on your other devices"), "icloud") }
+                }
                 if held > 0 { HStack(spacing: 4) { fact(L("\(held) burst photos stay in the tray"), "lock"); InfoDot(L("Otherwise the burst photos you keep would disappear too.")) } }
                 if videos > 0 { warn(L("Includes \(videos) videos")) }
                 let odd = model.suspects.count { chosen.contains($0) }

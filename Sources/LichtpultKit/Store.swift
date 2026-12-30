@@ -11,7 +11,7 @@ public final class Store: @unchecked Sendable {
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     public init(url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw error() }
         try exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;")
         try exec("""
@@ -28,7 +28,10 @@ public final class Store: @unchecked Sendable {
         """)
         // Bis Version 1.2 behielten Lektionen die Kennung gelöschter Bilder.
         try exec("UPDATE lessons SET id='entfernt-'||hex(randomblob(16)) WHERE id NOT LIKE 'entfernt-%' AND id NOT IN (SELECT id FROM items)")
+        clearJournal()
     }
+    /// Gelöschtes steht sonst noch lesbar in der WAL-Datei. Gelingt es gerade nicht, holt es der nächste Start nach.
+    private func clearJournal() { lock.lock(); defer { lock.unlock() }; try? exec("PRAGMA wal_checkpoint(TRUNCATE)") }
     deinit { sqlite3_close_v2(db) }
 
     private func error() -> Failure { Failure(errorDescription: L("Database: \(String(cString: sqlite3_errmsg(db)))")) }
@@ -52,8 +55,11 @@ public final class Store: @unchecked Sendable {
         _ = d.withUnsafeBytes { sqlite3_bind_blob(s, i, $0.baseAddress, Int32(d.count), Self.transient) }
     }
     private func column(_ s: OpaquePointer, _ i: Int32) -> Data {
-        Data(bytes: sqlite3_column_blob(s, i), count: Int(sqlite3_column_bytes(s, i)))
+        // Leere Werte liefert SQLite als nil, auch aus einer beschädigten Datenbank.
+        guard let p = sqlite3_column_blob(s, i) else { return Data() }
+        return Data(bytes: p, count: Int(sqlite3_column_bytes(s, i)))
     }
+    private func string(_ s: OpaquePointer, _ i: Int32) -> String { sqlite3_column_text(s, i).map { String(cString: $0) } ?? "" }
     private func transaction(_ body: () throws -> Void) throws {
         lock.lock(); defer { lock.unlock() }
         try exec("BEGIN")
@@ -77,7 +83,7 @@ public final class Store: @unchecked Sendable {
                 if clearingStaleMarks {
                     var before: Item?
                     try run("SELECT data FROM items WHERE id=?", { self.text($0, 1, item.id) }, row: { before = try? dec.decode(Item.self, from: self.column($0, 0)) })
-                    if let before, before.modified != item.modified {
+                    if let before, !before.isSameFile(as: item) {
                         try run("DELETE FROM marks WHERE id=? AND mark='out'", { self.text($0, 1, item.id) })
                         try run("DELETE FROM vectors WHERE id=?", { self.text($0, 1, item.id) })
                         for t in ["lessons", "decisions", "decision_vectors"] { try run("DELETE FROM \(t) WHERE id=?", { self.text($0, 1, item.id) }) }
@@ -96,7 +102,7 @@ public final class Store: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var index = VectorIndex(dim: dim)
         try run("SELECT id, data FROM vectors WHERE kind=?", { self.text($0, 1, kind.rawValue) }, row: { s in
-            index.set(String(cString: sqlite3_column_text(s, 0)), self.column(s, 1).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) })
+            index.set(self.string(s, 0), self.column(s, 1).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) })
         })
         return index
     }
@@ -104,7 +110,7 @@ public final class Store: @unchecked Sendable {
     public func vectorCounts() throws -> [VectorKind: Int] {
         lock.lock(); defer { lock.unlock() }
         var out: [VectorKind: Int] = [:]
-        try run("SELECT kind, COUNT(*) FROM vectors GROUP BY kind", row: { s in if let k = VectorKind(rawValue: String(cString: sqlite3_column_text(s, 0))) { out[k] = Int(sqlite3_column_int64(s, 1)) } })
+        try run("SELECT kind, COUNT(*) FROM vectors GROUP BY kind", row: { s in if let k = VectorKind(rawValue: self.string(s, 0)) { out[k] = Int(sqlite3_column_int64(s, 1)) } })
         return out
     }
 
@@ -119,6 +125,7 @@ public final class Store: @unchecked Sendable {
                 }
             }
         }
+        if !ids.isEmpty { clearJournal() }
     }
     /// Zum Lernen reichen Messwerte, Maße und der Tag. Name, Kennung, Serie und Uhrzeit kommen nicht in den Datensatz.
     private static func slim(_ i: Item) -> Item {
@@ -159,11 +166,14 @@ public final class Store: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var out: [Lesson] = []
         try run("SELECT id, keep, data FROM lessons WHERE kind=? ORDER BY at DESC LIMIT ?", { self.text($0, 1, kind.rawValue); sqlite3_bind_int64($0, 2, Int64(limit)) }, row: { s in
-            out.append(Lesson(id: String(cString: sqlite3_column_text(s, 0)), keep: sqlite3_column_int64(s, 1) == 1, vector: self.column(s, 2).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }))
+            out.append(Lesson(id: self.string(s, 0), keep: sqlite3_column_int64(s, 1) == 1, vector: self.column(s, 2).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }))
         })
         return out
     }
-    public func forgetLessons() throws { lock.lock(); defer { lock.unlock() }; try exec("BEGIN; DELETE FROM lessons; DELETE FROM decisions; DELETE FROM decision_vectors; DELETE FROM preferences; COMMIT") }
+    public func forgetLessons() throws {
+        try transaction { for t in ["lessons", "decisions", "decision_vectors", "preferences"] { try exec("DELETE FROM \(t)") } }
+        clearJournal()
+    }
 
     /// Entscheidungen für das persönliche Modell. `nil` nimmt eine zurück. Auch sie überdauern das Löschen des Bildes.
     public func decide(_ c: [String: Decision?], kind: VectorKind, at: Date = Date()) throws {
@@ -185,7 +195,7 @@ public final class Store: @unchecked Sendable {
         try run("SELECT d.item, d.keep, d.weight, COALESCE(a.data, b.data), d.id FROM decisions d LEFT JOIN vectors a ON a.id=d.id AND a.kind=?1 LEFT JOIN decision_vectors b ON b.id=d.id AND b.kind=?1 ORDER BY d.at DESC LIMIT ?2",
                 { self.text($0, 1, kind.rawValue); sqlite3_bind_int64($0, 2, Int64(limit)) }, row: { s in
             guard var i = try? dec.decode(Item.self, from: self.column(s, 0)) else { return }
-            i.id = String(cString: sqlite3_column_text(s, 4))
+            i.id = self.string(s, 4)
             let v = sqlite3_column_type(s, 3) == SQLITE_NULL ? [] : self.column(s, 3).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
             out.append(Decision(item: i, vector: v, keep: sqlite3_column_int64(s, 1) == 1, weight: Float(sqlite3_column_double(s, 2))))
         })
@@ -196,7 +206,7 @@ public final class Store: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var out = Set<String>()
         try run("SELECT id FROM decisions WHERE keep=0 AND at<? AND at IN (SELECT at FROM decisions GROUP BY at HAVING count(*)=1) AND id IN (SELECT id FROM marks WHERE mark='out')",
-                { sqlite3_bind_double($0, 1, before.timeIntervalSince1970) }, row: { s in out.insert(String(cString: sqlite3_column_text(s, 0))) })
+                { sqlite3_bind_double($0, 1, before.timeIntervalSince1970) }, row: { s in out.insert(self.string(s, 0)) })
         return out
     }
     /// Ersetzt, was aus den genannten Strecken gelernt wurde.
@@ -215,7 +225,7 @@ public final class Store: @unchecked Sendable {
         var out: [Preference] = []; let dec = JSONDecoder()
         try run("SELECT data, grp, win, lose FROM preferences ORDER BY at DESC LIMIT ?", { sqlite3_bind_int64($0, 1, Int64(limit)) }, row: { s in
             guard var p = try? dec.decode(Preference.self, from: self.column(s, 0)) else { return }
-            p.group = String(cString: sqlite3_column_text(s, 1)); p.win.id = String(cString: sqlite3_column_text(s, 2)); p.lose.id = String(cString: sqlite3_column_text(s, 3)); out.append(p)
+            p.group = self.string(s, 1); p.win.id = self.string(s, 2); p.lose.id = self.string(s, 3); out.append(p)
         })
         return out
     }
@@ -228,7 +238,7 @@ public final class Store: @unchecked Sendable {
     public func marks() throws -> [String: String] {
         lock.lock(); defer { lock.unlock() }
         var out: [String: String] = [:]
-        try run("SELECT id, mark FROM marks", row: { s in out[String(cString: sqlite3_column_text(s, 0))] = String(cString: sqlite3_column_text(s, 1)) })
+        try run("SELECT id, mark FROM marks", row: { s in out[self.string(s, 0)] = self.string(s, 1) })
         return out
     }
 
