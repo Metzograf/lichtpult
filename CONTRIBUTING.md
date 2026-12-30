@@ -58,7 +58,7 @@ Set `LICHTPULT_SHOTS` to a folder, and the test version saves a picture of each 
 
 GitHub Actions then runs the tests, builds the disk image and publishes the release. The version number of the app comes from the tag.
 
-To test the packaging without a release, start the "Release" workflow manually on GitHub.
+To test the packaging without a release, start the "Release" workflow manually on GitHub. It signs the app only on `main`.
 
 ### Sign and notarize the app
 

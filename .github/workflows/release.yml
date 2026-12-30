@@ -28,8 +28,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      # Never for a pull request, because its code is not reviewed yet.
-      SIGNED: ${{ github.event_name != 'pull_request' && (secrets.DEVELOPER_ID_P12 != '' || secrets.DEVELOPER_ID_PASSWORD != '' || secrets.NOTARY_KEY != '' || secrets.NOTARY_KEY_ID != '' || secrets.NOTARY_ISSUER_ID != '') }}
+      # Only for a version tag or for main. Code in other branches is not reviewed yet.
+      SIGNED: ${{ (github.event_name == 'push' || github.ref == 'refs/heads/main') && (secrets.DEVELOPER_ID_P12 != '' || secrets.DEVELOPER_ID_PASSWORD != '' || secrets.NOTARY_KEY != '' || secrets.NOTARY_KEY_ID != '' || secrets.NOTARY_ISSUER_ID != '') }}
       COMPLETE: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.DEVELOPER_ID_PASSWORD != '' && secrets.NOTARY_KEY != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_ISSUER_ID != '' }}
       VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
       SIGN_ID: "-"
