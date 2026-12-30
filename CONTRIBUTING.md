@@ -58,4 +58,25 @@ Set `LICHTPULT_SHOTS` to a folder, and the test version saves a picture of each 
 
 GitHub Actions then runs the tests, builds the disk image and publishes the release. The version number of the app comes from the tag.
 
-The release has an ad-hoc signature until the repository has the secrets for an Apple Developer account. `.github/workflows/release.yml` lists them. With these secrets, the workflow signs the app and Apple notarizes it.
+To test the packaging without a release, start the "Release" workflow manually on GitHub.
+
+### Sign and notarize the app
+
+The release has an ad-hoc signature until the repository has five secrets. With them, the workflow signs the app and Apple notarizes it. You need a membership in the Apple Developer Program.
+
+1. In the Xcode settings, open your account, then "Manage Certificates". Add a "Developer ID Application" certificate.
+2. Export this certificate as a `.p12` file with a password.
+3. In App Store Connect, open "Users and Access", "Integrations", "App Store Connect API". Make a team key and download the `.p8` file. You can download it only one time.
+4. Set the secrets. Type the password and the two IDs when `gh` asks for them:
+
+   ```bash
+   base64 -i certificate.p12 | gh secret set DEVELOPER_ID_P12
+   gh secret set DEVELOPER_ID_PASSWORD
+   base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set NOTARY_KEY
+   gh secret set NOTARY_KEY_ID
+   gh secret set NOTARY_ISSUER_ID
+   ```
+
+Keep both files in a safe place. Do not add them to the repository.
+
+After the first notarized release, remove the instructions for the blocked first start from `README.md`.

@@ -2,8 +2,10 @@ name: Release
 
 # A tag such as v1.14.0 builds the disk image and publishes it as a GitHub release.
 #
+# A pull request that changes the packaging, or a manual run, does the same work but publishes nothing.
+#
 # Without secrets, the app gets an ad-hoc signature and users must allow the first start in System Settings.
-# With these secrets, the app is signed and notarized:
+# With these five secrets, the app is signed and notarized (see CONTRIBUTING.md):
 #   DEVELOPER_ID_P12       "Developer ID Application" certificate with its key, as base64
 #   DEVELOPER_ID_PASSWORD  password of this file
 #   NOTARY_KEY             App Store Connect API key (.p8), as base64
@@ -12,21 +14,30 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "scripts/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency: release
+concurrency: release-${{ github.ref }}
 
 jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      SIGNED: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.NOTARY_KEY != '' }}
-      VERSION: ${{ github.ref_name }}
+      # Never for a pull request, because its code is not reviewed yet.
+      SIGNED: ${{ github.event_name != 'pull_request' && (secrets.DEVELOPER_ID_P12 != '' || secrets.DEVELOPER_ID_PASSWORD != '' || secrets.NOTARY_KEY != '' || secrets.NOTARY_KEY_ID != '' || secrets.NOTARY_ISSUER_ID != '') }}
+      COMPLETE: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.DEVELOPER_ID_PASSWORD != '' && secrets.NOTARY_KEY != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_ISSUER_ID != '' }}
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
       SIGN_ID: "-"
     steps:
+      - name: Stop if only some of the secrets are there
+        if: env.SIGNED == 'true' && env.COMPLETE != 'true'
+        run: echo "::error::Signing needs all five secrets. Add the missing ones or remove all of them."; exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -52,6 +63,10 @@ jobs:
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security import "$RUNNER_TEMP/certificate.p12" -P "$P12_PASSWORD" -T /usr/bin/codesign -k "$KEYCHAIN"
+          # Apple's public intermediate certificate, which an exported .p12 file often does not contain.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $RUNNER_TEMP/DeveloperIDG2CA.cer" | shasum -a 256 -c -
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
           echo "SIGN_ID=Developer ID Application" >> "$GITHUB_ENV"
@@ -73,8 +88,14 @@ jobs:
           DMG="build/Lichtpult-${VERSION#v}.dmg"
           printf %s "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
-          xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID" --wait
+          LOGIN=(--key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID")
+          xcrun notarytool submit "$DMG" "${LOGIN[@]}" --wait --timeout 40m --output-format json | tee "$RUNNER_TEMP/notary.json"
+          if [[ $(jq -r .status "$RUNNER_TEMP/notary.json") != Accepted ]]; then
+            xcrun notarytool log "$(jq -r .id "$RUNNER_TEMP/notary.json")" "${LOGIN[@]}"
+            exit 1
+          fi
           xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
       - run: cd build && shasum -a 256 "Lichtpult-${VERSION#v}.dmg" > "Lichtpult-${VERSION#v}.dmg.sha256"
 
@@ -87,6 +108,7 @@ jobs:
   # Only this job may write. It runs no code from this repository and sees no signing secrets.
   publish:
     needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
