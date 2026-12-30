@@ -158,4 +158,4 @@ macOS can then ask for access to your photos again after each build.
 
 ## License
 
-[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for the image models, the icon and the pictures.
+[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for the image models, the name and the icon.

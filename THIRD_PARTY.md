@@ -18,6 +18,6 @@ SigLIP 2 uses the vocabulary of the Gemma tokenizer. The model pages give Apache
 - The measurement of blur follows Crété et al., "The blur effect: perception and estimation with a new no-reference perceptual blur metric" (2007).
 - SQLite is in the public domain. The app uses the version that comes with macOS.
 
-## Pictures
+## Name and icon
 
-The app icon and the photos in the screenshots were made with an image generator. The MIT license covers the code. It does not cover the name "Lichtpult" and the app icon.
+The MIT license covers the code. It does not cover the name "Lichtpult" and the app icon.
