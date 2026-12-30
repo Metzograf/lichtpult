@@ -1,0 +1,101 @@
+name: Release
+
+# A tag such as v1.14.0 builds the disk image and publishes it as a GitHub release.
+#
+# Without secrets, the app gets an ad-hoc signature and users must allow the first start in System Settings.
+# With these secrets, the app is signed and notarized:
+#   DEVELOPER_ID_P12       "Developer ID Application" certificate with its key, as base64
+#   DEVELOPER_ID_PASSWORD  password of this file
+#   NOTARY_KEY             App Store Connect API key (.p8), as base64
+#   NOTARY_KEY_ID, NOTARY_ISSUER_ID
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      SIGNED: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.NOTARY_KEY != '' }}
+      VERSION: ${{ github.ref_name }}
+      SIGN_ID: "-"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: swift test
+
+      # Before any secret is available. Each package is pinned by its hash.
+      - name: Install the packaging tool
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r scripts/requirements.txt
+
+      - name: Import the certificate
+        if: env.SIGNED == 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"; KEYCHAIN_PASSWORD=$(uuidgen)
+          printf %s "$P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$P12_PASSWORD" -T /usr/bin/codesign -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          echo "SIGN_ID=Developer ID Application" >> "$GITHUB_ENV"
+          echo "NOTARIZED=1" >> "$GITHUB_ENV"
+
+      - run: scripts/build.sh
+
+      - name: Pack the disk image
+        run: |
+          DMGBUILD="$RUNNER_TEMP/venv/bin/dmgbuild" scripts/dmg.sh build/Lichtpult.app "build/Lichtpult-${VERSION#v}.dmg"
+
+      - name: Notarize
+        if: env.SIGNED == 'true'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          DMG="build/Lichtpult-${VERSION#v}.dmg"
+          printf %s "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
+          xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/notary.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID" --wait
+          xcrun stapler staple "$DMG"
+
+      - run: cd build && shasum -a 256 "Lichtpult-${VERSION#v}.dmg" > "Lichtpult-${VERSION#v}.dmg.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: build/Lichtpult-*.dmg*
+          if-no-files-found: error
+
+  # Only this job may write. It runs no code from this repository and sees no signing secrets.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: gh release create "$VERSION" Lichtpult-* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lichtpult ${VERSION#v}" --generate-notes
