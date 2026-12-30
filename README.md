@@ -6,6 +6,8 @@ Lysbord is a Mac app that helps you clean your photo library.
 It finds photos that you possibly do not need.
 You decide which photos to delete.
 
+You can see the app and try some parts of it at [lysbord.com](https://lysbord.com).
+
 ![The overview of Lysbord with the number of photos that could go](docs/overview.jpg)
 
 The app analyzes your photos on your Mac. It does not upload them.
