@@ -3,7 +3,7 @@ import CoreML
 import CryptoKit
 import Foundation
 
-/// Optionales Modell für die Textsuche. Wird erst geladen, wenn man es in der App ausdrücklich bestätigt.
+/// Optional model for the text search. It is downloaded only after an explicit choice in the app.
 public final class SigLIP: @unchecked Sendable {
     struct Failure: LocalizedError { let errorDescription: String? }
 
@@ -26,7 +26,7 @@ public final class SigLIP: @unchecked Sendable {
     public func embed(image: CGImage) throws -> [Float] {
         let d = imageModel.modelDescription
         guard let (name, desc) = d.inputDescriptionsByName.first, let c = desc.imageConstraint else { throw Failure(errorDescription: L("The image model has an unexpected format.")) }
-        // Modellkarte: auf 256×256 stauchen, nicht beschneiden.
+        // Model card: squeeze to 256×256, do not crop.
         let v = try MLFeatureValue(cgImage: image, constraint: c, options: [.cropAndScale: NSNumber(value: 2)]) // scaleFill
         return try Self.vector(imageModel.prediction(from: MLDictionaryFeatureProvider(dictionary: [name: v])))
     }
@@ -57,14 +57,14 @@ public final class SigLIP: @unchecked Sendable {
         throw Failure(errorDescription: L("\(name) is missing from the model folder."))
     }
 
-    // MARK: Einrichten
+    // MARK: Setup
 
-    /// Lädt, prüft und übersetzt das Modell in einen Ordner neben dem Ziel und gibt ihn zurück.
-    /// Ein schon eingerichtetes Modell bleibt dabei unberührt, bis `activate` tauscht.
+    /// Downloads, checks and compiles the model into a folder next to the destination and returns that folder.
+    /// A model that is already installed stays untouched until `activate` swaps it.
     public static func prepare(_ model: EmbeddingModel, beside folder: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         let fm = FileManager.default, parent = folder.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-        // Download, entpackte Dateien und übersetztes Modell liegen kurz nebeneinander.
+        // Download, unpacked files and compiled model exist next to each other for a short time.
         if let free = try parent.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, free < model.bytes * 3 {
             throw Failure(errorDescription: L("There is not enough space on this Mac. Setup needs \((model.bytes * 3).formatted(.byteCount(style: .file))) free."))
         }
@@ -95,13 +95,13 @@ public final class SigLIP: @unchecked Sendable {
         return ready
     }
 
-    /// Setzt ein vorbereitetes Modell an seinen Platz.
+    /// Puts a prepared model in its place.
     public static func activate(_ ready: URL, at folder: URL) throws {
         let fm = FileManager.default
         if fm.fileExists(atPath: folder.path) { _ = try fm.replaceItemAt(folder, withItemAt: ready) } else { try fm.moveItem(at: ready, to: folder) }
     }
 
-    /// Erst wenn das Modell Farbflächen den richtigen Wörtern zuordnet, gilt es als brauchbar.
+    /// The model is usable only if it assigns color patches to the right words.
     public func selfTest() throws {
         let colors: [(String, CGColor)] = [("rot", .init(srgbRed: 0.9, green: 0.05, blue: 0.05, alpha: 1)), ("grün", .init(srgbRed: 0.05, green: 0.7, blue: 0.1, alpha: 1)), ("blau", .init(srgbRed: 0.05, green: 0.15, blue: 0.9, alpha: 1))]
         let words = try colors.map { try embed(text: "die Farbe \($0.0)") }
@@ -149,7 +149,7 @@ public final class SigLIP: @unchecked Sendable {
             } catch { moveError = error }
         }
         func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten t: Int64, totalBytesExpectedToWrite: Int64) {
-            // Mehr als angekündigt kann nicht die richtige Datei sein. Nicht erst die Platte füllen.
+            // More than announced cannot be the right file. Do not fill the disk first.
             guard t <= limit else { moveError = Failure(errorDescription: L("\(target.lastPathComponent) has a wrong checksum. Nothing was installed.")); downloadTask.cancel(); return }
             tick(t)
         }
@@ -160,7 +160,7 @@ public final class SigLIP: @unchecked Sendable {
     }
 }
 
-/// Gemma-Tokenizer (BPE mit Byte-Rückfall), nur so viel davon, wie SigLIP 2 braucht.
+/// Gemma tokenizer (BPE with byte fallback), only as much of it as SigLIP 2 needs.
 struct GemmaTokenizer {
     private var vocab: [String: Int32] = [:]
     private var ranks: [String: Int] = [:]
@@ -191,7 +191,7 @@ struct GemmaTokenizer {
         }
     }
 
-    /// Kleinschreibung, Endmarke 1, mit 0 auf 64 aufgefüllt: so wurde SigLIP 2 trainiert.
+    /// Lower case, end mark 1, filled with 0 up to 64: this is how SigLIP 2 was trained.
     func siglipInput(_ s: String) -> [Int32] {
         let ids = Array(encode(s.lowercased()).prefix(63)) + [1]
         return ids + [Int32](repeating: 0, count: 64 - ids.count)

@@ -39,7 +39,7 @@ final class KitTests: XCTestCase {
         XCTAssertNil(Judge().finding(for: item("a") { $0.blur = 0.95; $0.analyzedPixels = 200 }))
     }
 
-    /// Körnung täuscht der Messung Schärfe vor: Dann entscheidet das Bildmodell mit, aber nur bei deutlichem Ausschlag.
+    /// Grain looks sharp to the measurement: then the image model helps to decide, but only for a clear signal.
     func testModelFindsGrainyBlur() throws {
         func e(_ t: String) -> [Float] { var v = [Float](repeating: 0, count: 768); v[BlurHint.blurred.firstIndex(of: t) ?? 3] = 1; return v }
         let h = try XCTUnwrap(BlurHint(model: .base, embed: e)); XCTAssertNil(BlurHint(model: .large, embed: e))
@@ -138,12 +138,12 @@ final class KitTests: XCTestCase {
         let now = try store.items().first { $0.id == "a" }
         XCTAssertNotEqual(now?.state, .analyzed); XCTAssertEqual(now?.modified, other.modified)
     }
-    // MARK: Sicherheit
+    // MARK: Safety
 
     private func temporaryFolder() throws -> URL {
         let u = FileManager.default.temporaryDirectory.appending(path: "lichtpult-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }
-    /// Umbenennen lässt das Datum stehen. Dann verrät nur die Größe, dass unter dem Pfad ein anderes Bild liegt.
+    /// Renaming keeps the date. Then only the size shows that a different photo is at the path.
     func testSwappedFileWithSameDateLosesDeletionMark() async throws {
         let store = try Store(url: try temporaryFolder().appending(path: "a.sqlite"))
         var a = item("a"); a.modified = Date(timeIntervalSince1970: 1)
@@ -160,7 +160,7 @@ final class KitTests: XCTestCase {
         try write(11); XCTAssertEqual(lib.replaced(among: [i]), [f.path])
         try FileManager.default.removeItem(at: f); XCTAssertEqual(lib.replaced(among: [i]), [f.path])
     }
-    /// Wird ein Unterordner nach dem Scan zur Verknüpfung, darf Löschen ihr nicht nach draußen folgen.
+    /// If a subfolder becomes a link after the scan, the deletion must not follow it to the outside.
     func testTrashRefusesAnythingOutsideTheFolder() async throws {
         let dir = try temporaryFolder(), outside = try temporaryFolder(), fm = FileManager.default
         let real = outside.appending(path: "a.jpg"); try Data([1]).write(to: real)
@@ -184,7 +184,7 @@ final class KitTests: XCTestCase {
         FolderDatabase.adoptOld(b, in: support); XCTAssertFalse(FileManager.default.fileExists(atPath: new(b).path))
         FolderDatabase.adoptOld(a, in: support); XCTAssertEqual(try Store(url: new(a)).marks(), [a.path + "/x.jpg": "keep"])
     }
-    /// „Zurücksetzen“ und „Vergessen“ gelten auch für die Dateien neben der Datenbank.
+    /// "Reset" and "forget" also apply to the files next to the database.
     func testForgottenDataLeavesNoTraceOnDisk() throws {
         let u = try temporaryFolder().appending(path: "a.sqlite"), s = try Store(url: u)
         try s.save((0..<50).map { (item("GEHEIM-\($0)"), [.siglip: vec(1, 0)]) })
@@ -212,7 +212,7 @@ final class KitTests: XCTestCase {
         v.remove("b"); v.remove("c"); XCTAssertEqual(v.count, 0); XCTAssertTrue(v.data.isEmpty)
     }
 
-    // Künstliche Texte: jedes Motiv bekommt eine eigene Achse, Erinnerungen teilen sich Achse 700.
+    // Artificial texts: each subject gets its own axis, memories share axis 700.
     private func axis(_ parts: [Int: Float]) -> [Float] { var v = [Float](repeating: 0, count: 768); for (i, x) in parts { v[i] = x }; return VectorMath.normalized(v) }
     private var texts: PurposeTexts {
         PurposeTexts(dim: 768) { p in self.axis([Motif.all.firstIndex { $0.prompts.contains(p) } ?? 700: 1]) }
@@ -242,15 +242,15 @@ final class KitTests: XCTestCase {
         v.set("grenze", border); v.set("klar", clear); v.set("erinnerung", memory)
         func ids(_ l: [Lesson]) -> Set<String> { Set(Purpose.find(items, v, texts, lessons: l, now: now).motif.keys) }
         XCTAssertEqual(ids([]), ["klar"])
-        XCTAssertEqual(ids([Lesson(id: "x", keep: false, vector: border)]), ["klar", "grenze"])   // eine Erinnerung kommt nie dazu
+        XCTAssertEqual(ids([Lesson(id: "x", keep: false, vector: border)]), ["klar", "grenze"])   // a memory is never added
         XCTAssertEqual(ids([Lesson(id: "y", keep: true, vector: clear)]), [])
-        XCTAssertEqual(ids([Lesson(id: "klar", keep: true, vector: clear)]), ["klar"])            // nicht aus sich selbst lernen
+        XCTAssertEqual(ids([Lesson(id: "klar", keep: true, vector: clear)]), ["klar"])            // do not learn from itself
     }
     func testLessonsSurviveDeletionAndMatrixMatchesDotProduct() throws {
         let u = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite")
         do { let s = try Store(url: u); try s.save([(item("a"), [.siglip: vec(1, 0)]), (item("b"), [:])]); try s.learn([Lesson(id: "alt", keep: false, vector: vec(1, 1))], kind: .so400m); try s.learn([Lesson(id: "a", keep: false, vector: vec(1, 0)), Lesson(id: "b", keep: true, vector: vec(0, 1))], kind: .siglip); try s.forget(["a"]) }
         let s = try Store(url: u)
-        XCTAssertEqual(Set(try s.lessons(.siglip).map { $0.id.hasPrefix("entfernt-") ? "entfernt" : $0.id }), ["b", "entfernt"]); XCTAssertTrue(try s.lessons(.so400m)[0].id.hasPrefix("entfernt-"))   // Altbestand ohne Bild
+        XCTAssertEqual(Set(try s.lessons(.siglip).map { $0.id.hasPrefix("entfernt-") ? "entfernt" : $0.id }), ["b", "entfernt"]); XCTAssertTrue(try s.lessons(.so400m)[0].id.hasPrefix("entfernt-"))   // old entry without a photo
         try s.learn([], forget: ["b"], kind: .siglip); XCTAssertEqual(try s.lessons(.siglip).map(\.keep), [false]); try s.forgetLessons(); XCTAssertTrue(try s.lessons(.siglip).isEmpty)
         var v = VectorIndex(); for n in 0..<3000 { v.set("\(n)", vec(Float(n % 7) + 1, Float(n % 5))) }
         let q = [vec(1, 2), vec(3, 1)], p = v.products(rows: Array(0..<3000), transposed: VectorMath.transposed(q, dim: 768), count: 2)
@@ -282,11 +282,11 @@ final class KitTests: XCTestCase {
         XCTAssertTrue(t.isUseful); XCTAssertGreaterThan(t.value(item("x"), noisy(1, &rng)), 0.7); XCTAssertLessThan(t.value(item("x"), noisy(2, &rng)), 0.3)
         var v = VectorIndex(); let probe = noisy(1, &rng); v.set("fuell", noisy(3, &rng)); v.set("p", probe)
         XCTAssertEqual(t.values([item("p")], v)["p"]!, t.value(item("p"), probe), accuracy: 1e-4)
-        let r = t.reasons(item("p"), probe); XCTAssertEqual(1 / (1 + exp(-r.reduce(Float(0)) { $0 + $1.push })), t.value(item("p"), probe), accuracy: 1e-4)      // Gründe ergeben genau den Wert
+        let r = t.reasons(item("p"), probe); XCTAssertEqual(1 / (1 + exp(-r.reduce(Float(0)) { $0 + $1.push })), t.value(item("p"), probe), accuracy: 1e-4)      // the reasons add up to exactly the value
         XCTAssertEqual(r.map(\.name).first, "Subject"); XCTAssertGreaterThan(r[0].push, 0); XCTAssertTrue(t.reasons(item("p"), [1]).isEmpty)
         XCTAssertEqual(t.tested.count, 80); XCTAssertEqual(t.tested.filter(\.keep).count, 40)
-        XCTAssertNil(Taste.train(Array(d.prefix(60)), background: []))                                   // zu wenig Behaltenes
-        XCTAssertNil(Taste.train(Array(d.prefix(60)) + make(200, 2, true, "f").map { var x = $0; x.implied = true; return x }, background: []))   // Favoriten zählen nicht mit
+        XCTAssertNil(Taste.train(Array(d.prefix(60)), background: []))                                   // too few kept photos
+        XCTAssertNil(Taste.train(Array(d.prefix(60)) + make(200, 2, true, "f").map { var x = $0; x.implied = true; return x }, background: []))   // favorites do not count
         let same = make(60, 1, false, "w") + make(60, 1, true, "b"); XCTAssertLessThan(Taste.train(same, background: [])!.quality, 0.7)
         XCTAssertEqual(Taste.auc([1, 2, 2, 3], [false, true, false, true]), 0.875, accuracy: 1e-9)
     }
@@ -296,7 +296,7 @@ final class KitTests: XCTestCase {
             return Preference(win: winBright ? a : b, lose: winBright ? b : a, weight: 1, group: "g\(g)") } }
         XCTAssertNil(PickRule.train(pairs(14, true)))
         let r = PickRule.train(pairs(40, true))!; XCTAssertTrue(r.isBetter); XCTAssertTrue(r.changes.more.contains("brighter"))
-        XCTAssertFalse(PickRule.train(pairs(40, false))!.isBetter)                                         // feste Bewertung stimmt schon
+        XCTAssertFalse(PickRule.train(pairs(40, false))!.isBetter)                                         // the fixed rating is already right
         let i = item("q", fav: false) { $0.blur = 0.3; $0.aesthetic = 0.4; $0.faces = 1; $0.faceQuality = 0.6 }; XCTAssertEqual(PickRule().quality(i), Judge.quality(i), accuracy: 1e-4)
         let two = [item("hell", 0) { $0.mean = 0.7; $0.blur = 0.35 }, item("scharf", 5) { $0.mean = 0.3; $0.blur = 0.2 }]; var v = VectorIndex(); for x in two { v.set(x.id, vec(1, 0)) }
         XCTAssertEqual(Grouping.series(two, v)[0].best, "scharf"); XCTAssertEqual(Grouping.series(two, v, pick: r)[0].best, "hell")
@@ -334,7 +334,7 @@ final class KitTests: XCTestCase {
         var big = item("a"); big.width = 4000; big.height = 3000; var small = big; small.width = 300; small.height = 200
         XCTAssertTrue(im(360).isTooSmall(for: big)); XCTAssertFalse(im(1500).isTooSmall(for: big)); XCTAssertFalse(im(300).isTooSmall(for: small)); XCTAssertTrue(LoadedImage(image: nil, inCloud: true).isTooSmall(for: big))
     }
-    /// Jeder Text ist in jede Sprache übersetzt und hat überall dieselben Platzhalter.
+    /// Each text is translated into each language and has the same placeholders everywhere.
     func testEveryTextIsTranslated() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let json = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appending(path: "Languages/Localizable.xcstrings"))) as! [String: Any]

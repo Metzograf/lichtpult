@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-/// Ein Motiv, das man meist nur festhält, um sich kurz etwas zu merken.
+/// A subject that people mostly photograph to remember something for a short time.
 public struct Motif: Identifiable, Hashable, Sendable {
     public enum Area: String, CaseIterable, Sendable, Identifiable {
         case car, shopping, home, notes, travel, chance
@@ -13,18 +13,18 @@ public struct Motif: Identifiable, Hashable, Sendable {
     public let id: String
     public let title: String
     public let area: Area
-    /// So viele Monate bleibt ein Bild unangetastet, weil es noch als Nachweis dienen könnte.
+    /// A photo stays untouched for this number of months, because it could still serve as proof.
     public let holdMonths: Int
-    /// Von Anfang an eingeschaltet. Aus sind Motive, an denen oft doch Erinnerungen hängen.
+    /// On from the start. Off are subjects that often do hold memories.
     public let standard: Bool
-    /// Zusätzlicher Abstand für Motive, die leicht mit Erinnerungen verwechselt werden.
+    /// Additional distance for subjects that are easily confused with memories.
     let extra: Float
     let prompts: [String]
     init(_ id: String, _ title: String, _ area: Area, hold: Int = 1, extra: Float = 0, standard: Bool = true, _ prompts: [String]) {
         self.extra = extra; self.id = id; self.title = title; self.area = area; holdMonths = hold; self.standard = standard; self.prompts = prompts
     }
 
-    // Englische Sätze, weil SigLIP 2 darauf überwiegend trainiert wurde.
+    // English sentences, because SigLIP 2 was mostly trained on them.
     public static let all: [Motif] = [
         .init("mietwagen", L("Rental cars and car damage"), .car, hold: 12, ["a close-up photo of a scratch or dent on a car", "a photo of a car bumper documenting damage", "a photo of a car door and side panel in a rental car parking lot", "a close-up photo of a car wheel rim with scratches"]),
         .init("kennzeichen", L("License plates"), .car, hold: 12, ["a close-up photo of a car license plate", "a photo of the rear of a parked car showing its license plate"]),
@@ -68,7 +68,7 @@ public struct Motif: Identifiable, Hashable, Sendable {
     ]
     public static func named(_ id: String) -> Motif? { all.first { $0.id == id } }
 
-    /// Dagegen muss sich jedes Motiv durchsetzen. Hier stehen Erinnerungen und alles, was nie vorgeschlagen werden soll.
+    /// Each subject must win against these. Here are memories and everything that must never be suggested.
     static let memories = [
         "a photo of a person", "a portrait of a smiling person", "a group photo of friends", "a family photo", "a photo of a baby", "a photo of children playing", "a selfie", "a photo of people from behind", "a photo of a hand holding something", "a wedding photo", "a birthday party with cake", "a christmas tree with presents",
         "a photo of a dog", "a photo of a cat", "a photo of a wild animal", "a photo of a bird", "a photo of a horse",
@@ -80,10 +80,10 @@ public struct Motif: Identifiable, Hashable, Sendable {
     ]
 }
 
-/// Die Beschreibungen aller Motive als Vektoren, einmal je Modell berechnet.
+/// The descriptions of all subjects as vectors, calculated once per model.
 public struct PurposeTexts: Sendable {
-    let owner: [Int]        // Zeile → Motiv, -1 = Erinnerung
-    let matrix: [Float]     // dim × Anzahl, transponiert für das Matrixprodukt
+    let owner: [Int]        // row → subject, -1 = memory
+    let matrix: [Float]     // dim × count, transposed for the matrix product
     let dim: Int
     public init(dim: Int, embed: (String) throws -> [Float]) rethrows {
         var o: [Int] = [], rows: [[Float]] = []
@@ -93,39 +93,39 @@ public struct PurposeTexts: Sendable {
     }
 }
 
-/// Eine frühere Entscheidung: dieses Bild kam weg oder sollte bleiben.
+/// An earlier decision: this photo was removed or had to stay.
 public struct Lesson: Sendable { public var id: String; public var keep: Bool; public var vector: [Float]; public init(id: String, keep: Bool, vector: [Float]) { self.id = id; self.keep = keep; self.vector = vector } }
 
-/// Zweckfotos, die zusammengehören: derselbe Anlass oder einzelne Bilder eines Motivs aus demselben Jahr.
+/// Reminder photos that belong together: the same occasion, or single photos of a subject from the same year.
 public struct Occasion: Identifiable, Hashable, Sendable {
     public var motif: String
-    public var ids: [String]          // nach Aufnahmezeit
-    /// Gesetzt, wenn hier nur Einzelbilder eines Jahres gesammelt sind
+    public var ids: [String]          // by capture time
+    /// Set if only single photos of one year are collected here
     public var year: Int?
     public var id: String { ids[0] + (year == nil ? "" : "#\(motif)") }
 }
 
 public struct PurposeResult: Sendable {
     public var occasions: [Occasion] = []
-    /// Motiv je vorgeschlagenem Bild
+    /// Subject for each suggested photo
     public var motif: [String: String] = [:]
-    /// Passt zum Motiv, ist aber noch zu jung
+    /// Matches the subject but is still too new
     public var held: Set<String> = []
     public init() {}
 }
 
 public enum Purpose {
     public struct Options: Equatable, Codable, Sendable {
-        /// 0 = nur klare Fälle, 1 = auch Grenzfälle
+        /// 0 = only clear cases, 1 = also borderline cases
         public var strictness = 0.5
         public var enabled = Set(Motif.all.filter(\.standard).map(\.id))
         public init() {}
         var limit: Float { Float(0.045 - 0.04 * strictness) }
     }
-    /// Bilder mit weniger Abstand gehören zu demselben Anlass.
+    /// Photos with a shorter pause belong to the same occasion.
     static let gap: TimeInterval = 600
 
-    /// `pinned`: gerade bearbeitete Bilder, die unabhängig von der Bewertung stehen bleiben.
+    /// `pinned`: photos in progress that stay regardless of their score.
     public static func find(_ items: [Item], _ vectors: VectorIndex, _ texts: PurposeTexts, lessons: [Lesson] = [], keep: Set<String> = [], pinned: Set<String> = [],
                             _ o: Options = .init(), now: Date = Date()) -> PurposeResult {
         var result = PurposeResult()
@@ -147,17 +147,17 @@ public enum Purpose {
             let m = Motif.all[at], margin = best - memory
             guard o.enabled.contains(m.id) else { continue }
             if pinned.contains(i.id) { hits.append(.init(item: i, motif: at, score: 1)); continue }
-            // Ist eine Erinnerung die bessere Beschreibung, hilft auch kein Lernen: Das Bild wird nicht vorgeschlagen.
+            // If a memory is the better description, learning does not help either: the photo is not suggested.
             guard margin > 0 else { continue }
             var gone: Float = 0, stays: Float = 0
             for (n, l) in used.enumerated() where l.id != i.id { let s = max(0, echo[r * used.count + n] - 0.8) * 5; if l.keep { stays = max(stays, s) } else { gone = max(gone, s) } }
-            // Apples Modell für Gebrauchsfotos urteilt unabhängig von SigLIP und dient als zweites Indiz.
+            // Apple's model for utility photos judges independently of SigLIP and is the second signal.
             let score = margin - m.extra + (i.metrics?.utility == true ? 0.01 : 0) + 0.04 * (gone - stays)
             guard score > o.limit - 0.02 else { continue }
             hits.append(.init(item: i, motif: at, score: score))
         }
 
-        // Zeitlich zusammenhängende Treffer eines Bereichs. Schwache Treffer zählen nur neben mindestens zwei klaren.
+        // Matches of one group that are connected in time. Weak matches count only next to at least two clear ones.
         var open: [Motif.Area: [Hit]] = [:], stacks: [[Hit]] = [], singles: [Hit] = []
         func close(_ h: [Hit]) {
             let strong = h.filter { $0.score > o.limit }
@@ -184,7 +184,7 @@ public enum Purpose {
             let y = Calendar.current.component(.year, from: h.item.created!), m = Motif.all[h.motif].id
             byYear["\(y) \(m)", default: .init(motif: m, ids: [], year: y)].ids.append(h.item.id); result.motif[h.item.id] = m
         }
-        // Echte Anlässe zuerst, die größten oben. Danach die Einzelbilder, neueste Jahre zuerst.
+        // Real occasions first, the largest on top. Then the single photos, the newest years first.
         result.occasions.sort { ($0.ids.count, $0.id) > ($1.ids.count, $1.id) }
         result.occasions += byYear.values.sorted { ($0.year!, $0.ids.count, $0.motif) > ($1.year!, $1.ids.count, $1.motif) }
         return result

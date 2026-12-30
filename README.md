@@ -1,16 +1,38 @@
 # Lichtpult
 
-<img src="Symbol/Lichtpult.iconset/icon_128x128@2x.png" width="128" alt="Lichtpult icon">
+<img src="Icon/Lichtpult.iconset/icon_128x128@2x.png" width="128" alt="Lichtpult icon">
 
 Lichtpult is a Mac app that helps you clean your photo library.
 It finds photos that you possibly do not need.
 You decide which photos to delete.
 
+![The overview of Lichtpult with the number of photos that could go](docs/overview.jpg)
+
 The app analyzes your photos on your Mac. It does not upload them.
-The user interface uses the language of your Mac.
-The languages are English, German, Spanish, French, Ukrainian, Russian, Simplified Chinese, Hindi and Japanese.
-For all other languages, the app uses English.
-This README shows the English labels in quotation marks.
+It has English, German, Spanish, French, Ukrainian, Russian, Simplified Chinese, Hindi and Japanese texts.
+
+## Install the app
+
+You need a Mac with Apple silicon and macOS 26 or later.
+
+1. Download the newest `.dmg` file from [Releases](https://github.com/Metzograf/lichtpult/releases/latest).
+2. Open the file and move Lichtpult to "Applications".
+3. Open Lichtpult. macOS blocks the first start, because Apple did not examine the app.
+4. Allow the start in System Settings, as the picture shows. macOS then asks for your password.
+
+![Click "Done", open "Privacy & Security" in System Settings, then click "Open Anyway"](docs/first-start.png)
+
+You do this only one time for each version that you download.
+
+## The first start
+
+The app asks you for three things:
+
+1. **Access to your photos.** Allow full access. You can also choose a folder instead of the photo library.
+2. **An image model.** "SigLIP 2 Base" is sufficient for most searches. The download is approximately 356 MB. You can also continue without a model.
+3. **The start of the scan.** You can use the app during the scan. The model loads in the background.
+
+You can change the model later in the settings.
 
 ## What the app finds
 
@@ -33,53 +55,17 @@ The app has two more pages:
 - **"Search"** finds photos that agree with your description.
 - **"For you"** learns from your decisions and suggests photos to delete.
 
-"Search", "For you" and "Reminder photos" use an AI model. See [Install the AI model](#install-the-ai-model).
+"Search", "For you" and "Reminder photos" use the image model.
 
-## Requirements
-
-- macOS 26 or later
-- A Mac with Apple silicon. We did not test the app on Intel Macs.
-- Xcode with Swift 6.2 or later, to build the app
-
-## Build the app
-
-1. Clone this repository.
-2. Open Terminal in the folder of the repository.
-3. Run this command:
-
-   ```bash
-   scripts/bauen.sh
-   ```
-
-4. Open the app:
-
-   ```bash
-   open build/Lichtpult.app
-   ```
-
-The script signs the app with your "Apple Development" certificate.
-If you do not have this certificate, the script makes an ad-hoc signature.
-macOS can then ask for access to your photos again after each build.
+![Scenes: the app suggests the best photo of each scene](docs/scenes.jpg)
 
 ## Use the app
 
-1. Click "Open Photos library" to use your photo library. To use a folder, click "Choose folder …".
-2. If macOS asks for access to your photos, allow full access.
-3. Wait until the scan is complete. You can stop the scan and continue it later.
-4. Select a group on the left side.
-5. Click a photo to make it larger. This click does not mark the photo.
-6. Press `K` to keep the photo. Press `X` to put it in the tray.
-7. Open the tray and examine the photos.
-8. Delete the photos and confirm.
-
-### Install the AI model
-
-The app does not download the AI model automatically.
-
-1. Open the settings with `⌘,`.
-2. Find "SigLIP 2 Base" and click "Download". The download is approximately 356 MB.
-
-The settings also show a larger model, "SigLIP 2 So400m" (1.57 GB). We did not test this model.
+1. Select a group on the left side.
+2. Click a photo to make it larger. This click does not mark the photo.
+3. Press `K` to keep the photo. Press `X` to put it in the tray.
+4. Open the tray and examine the photos.
+5. Delete the photos and confirm.
 
 ### Keyboard shortcuts
 
@@ -128,7 +114,7 @@ The app then makes sure that the other photos are still there.
 - The app has no user account and no telemetry.
 - The app stores its data in `~/Library/Application Support/Lichtpult`. It does not copy your photos.
 - The app uses the network only for these tasks:
-  - It downloads an AI model from Hugging Face when you click the button.
+  - It downloads the image model from Hugging Face after you choose it.
   - It gets a larger version of a photo from iCloud when you open the large view.
   - It gets missing previews from iCloud during a scan. This option is off by default.
 - A folder can be in iCloud Drive or in a different cloud service. The app obeys the same rules for photos that are not on your Mac.
@@ -146,30 +132,28 @@ The app then makes sure that the other photos are still there.
 
 The app is written in Swift and SwiftUI. It does not use third-party Swift packages.
 
-## Tests
+## Build the app
 
-Run the unit tests:
+You need Xcode with Swift 6.2 or later.
 
 ```bash
 swift test
+scripts/build.sh
+open build/Lichtpult.app
 ```
 
-You can also test the app without your photo library. These commands make test photos and a special test version of the app:
+The script signs the app with your "Apple Development" certificate.
+If you do not have this certificate, the script makes an ad-hoc signature.
+macOS can then ask for access to your photos again after each build.
 
-```bash
-swift build
-.build/debug/lichtpult-werkbank erzeugen /tmp/bilder
-PRUEFSTAND=1 scripts/bauen.sh
-LICHTPULT_ABLAGE=/tmp/ablage LICHTPULT_ORDNER=/tmp/bilder build/pruefstand/Lichtpult.app/Contents/MacOS/Lichtpult
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the structure of the code, and how to test the app without your own photos.
+[SECURITY.md](SECURITY.md) explains how to report a security problem.
 
-> [!CAUTION]
-> The test version can delete files in the test folder. Do not use a folder that contains your own photos.
+## Limits
+
+- We did not test the app on Intel Macs. The disk image does not support them.
+- We did not test the larger model, "SigLIP 2 So400m" (1.57 GB).
 
 ## License
 
-This repository does not have a license yet.
-
----
-
-This README follows the writing rules of ASD-STE100 Simplified Technical English. We did not check each word against the official dictionary.
+[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for the image models, the icon and the pictures.

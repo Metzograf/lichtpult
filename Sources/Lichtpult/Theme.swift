@@ -1,21 +1,21 @@
 import LichtpultKit
 import SwiftUI
 
-/// Vorbild ist das Leuchtpult im Fotolabor: kühle, helle Fläche und Kontaktbögen.
+/// The model is the light table in a photo lab: a cool, bright surface and contact sheets.
 enum Ink {
     private static func dyn(_ l: UInt32, _ d: UInt32) -> Color {
         func c(_ h: UInt32) -> NSColor { NSColor(srgbRed: CGFloat(h >> 16 & 255) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: 1) }
         return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? c(d) : c(l) })
     }
-    static let table = dyn(0xF5F8FB, 0x10151C)    // Leuchtfläche
+    static let table = dyn(0xF5F8FB, 0x10151C)    // light surface
     static let pane = dyn(0xFFFFFF, 0x19202A)
     static let sunken = dyn(0xE9EEF4, 0x0B0F15)
     static let text = dyn(0x15202F, 0xEDF2F7)
     static let muted = dyn(0x566477, 0x98A6B7)
     static let line = dyn(0xDBE2EA, 0x2A3441)
     static let accent = dyn(0x2F55D4, 0x8AA4FF)
-    static let grease = dyn(0xD93025, 0xFF6A5C)   // weg
-    static let keep = dyn(0x1A8754, 0x4FCB8D)     // behalten
+    static let grease = dyn(0xD93025, 0xFF6A5C)   // remove
+    static let keep = dyn(0x1A8754, 0x4FCB8D)     // keep
 }
 
 extension Font {
@@ -39,7 +39,7 @@ enum Fmt {
     static func month(_ d: Date) -> String { d.formatted(.dateTime.month(.wide).year()) }
     static func day(_ d: Date?) -> String { d?.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year()) ?? L("No date") }
     static func time(_ d: Date?) -> String { d?.formatted(.dateTime.hour().minute()) ?? "" }
-    /// Tag und Uhrzeit, bei mehreren Bildern vom ersten bis zum letzten.
+    /// Day and time, for several photos from the first to the last.
     static func when(_ a: Date?, _ b: Date?) -> String {
         guard let a, let b else { return L("No date") }
         if !Calendar.current.isDate(a, inSameDayAs: b) { return L("\(day(a)) to \(day(b))") }
@@ -52,14 +52,14 @@ enum Fmt {
     static func duration(_ s: Double) -> String { Duration.seconds(s).formatted(.time(pattern: .minuteSecond)) }
 
     private static let language = Bundle.main.preferredLocalizations.first ?? "en"
-    /// Angaben nebeneinander, mit dem Komma der jeweiligen Sprache.
+    /// Details next to each other, with the comma of the language.
     static func list(_ parts: String...) -> String { list(parts) }
     static func list(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: language.hasPrefix("zh") ? "，" : language == "ja" ? "、" : ", ") }
-    /// Ganze Sätze hintereinander. Chinesisch und Japanisch setzen dazwischen kein Leerzeichen.
+    /// Complete sentences in a row. Chinese and Japanese put no space between them.
     static func text(_ parts: String...) -> String { parts.filter { !$0.isEmpty }.joined(separator: language.hasPrefix("zh") || language == "ja" ? "" : " ") }
 }
 
-// MARK: Knöpfe
+// MARK: Buttons
 
 struct PultButton: ButtonStyle {
     enum Role { case primary, plain, danger }

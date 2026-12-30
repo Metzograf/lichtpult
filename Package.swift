@@ -7,7 +7,7 @@ let package = Package(
     targets: [
         .target(name: "LichtpultKit", linkerSettings: [.linkedLibrary("sqlite3")]),
         .executableTarget(name: "Lichtpult", dependencies: ["LichtpultKit"]),
-        .executableTarget(name: "lichtpult-werkbank", dependencies: ["LichtpultKit"]),
+        .executableTarget(name: "lichtpult-bench", dependencies: ["LichtpultKit"]),
         .testTarget(name: "LichtpultKitTests", dependencies: ["LichtpultKit"]),
     ],
     swiftLanguageModes: [.v5]

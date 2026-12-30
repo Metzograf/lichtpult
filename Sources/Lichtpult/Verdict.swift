@@ -1,22 +1,22 @@
 import LichtpultKit
 import SwiftUI
 
-/// Was mit einem Bild passieren soll. Überall gleich gezeichnet: Weg tritt zurück, Behalten bekommt einen grünen Rahmen.
+/// What happens to a photo. Drawn the same everywhere: removed photos step back, kept photos get a green frame.
 enum Verdict: Equatable {
     case open, keep, suggested, out
     var spoken: String { switch self { case .open: L("undecided"); case .keep: L("stays"); case .suggested: L("stays, suggestion"); case .out: L("will be removed") } }
     var color: Color { self == .out ? Ink.grease : Ink.keep }
 }
 
-/// Ein Bild auf dem Kontaktbogen. Klick öffnet es groß, entschieden wird nur über die beiden Knöpfe oder X und K.
+/// A photo on the contact sheet. A click enlarges it, decisions happen only with the two buttons or with X and K.
 struct Frame: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var calm
     let id: String; let list: [String]
     var focused = false; var caption: String?
-    /// In einer Strecke gibt die Gruppe vor, was bleibt.
+    /// In a scene, the group decides what stays.
     var verdict: Verdict?
-    /// In der Ablage sind alle Bilder „weg“. Dort zählt gute Sicht, und statt „Weg“ gibt es „Zurücklegen“.
+    /// In the tray all photos are "out". There a clear view matters, and "Put back" replaces "Remove".
     var inTray = false
     var onKeep: (() -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -24,19 +24,19 @@ struct Frame: View {
 
     var body: some View {
         let v = verdict ?? model.verdict(id), item = model.byID[id], look = inTray ? .open : v
-        #if PRUEFSTAND
+        #if TESTBED
         let near = hover || (Snapshots.tick.n >= 0 && Snapshots.hover == id)
         #else
         let near = hover
         #endif
         Button { model.show(id, in: list) } label: { picture(look, near, item?.favorite == true).contentShape(.rect) }.buttonStyle(.plain)
         .overlay { if focused { RoundedRectangle(cornerRadius: 11).strokeBorder(Ink.accent, lineWidth: 2.5).padding(-4) } }
-        // Die Knöpfe liegen über der Klickfläche des Bildes. Ein Klick auf sie erreicht das Bild nie.
+        // The buttons are above the click area of the photo. A click on them never reaches the photo.
         .overlay(alignment: .bottomTrailing) {
             VerdictPill(verdict: look, open: near, inTray: inTray, keep: { decideKeep() }, out: { model.toggle(id) }).padding(look == .open ? 7 : 11)
         }
         .onHover { hover = $0; onHover?($0) }
-        #if PRUEFSTAND
+        #if TESTBED
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Snapshots.spots[id] = $0 }
         #endif
         .animation(calm ? nil : .snappy(duration: 0.22), value: look).animation(calm ? nil : .easeOut(duration: 0.14), value: near)
@@ -68,7 +68,7 @@ struct Frame: View {
     }
 }
 
-/// In Ruhe nur das Zeichen der Entscheidung, unter der Maus beide Möglichkeiten.
+/// At rest only the sign of the decision, under the pointer both options.
 private struct VerdictPill: View {
     let verdict: Verdict; let open: Bool; let inTray: Bool; let keep: () -> Void; let out: () -> Void
     var body: some View {
@@ -100,7 +100,7 @@ private struct VerdictPill: View {
     }
 }
 
-/// Die Entscheidung in der Großansicht: zwei gleich große Felder, das gewählte ist gefüllt.
+/// The decision in the large view: two fields of the same size, the chosen one is filled.
 struct VerdictPicker: View {
     let verdict: Verdict; let keep: () -> Void; let out: () -> Void
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -126,7 +126,7 @@ struct VerdictPicker: View {
     }
 }
 
-/// Kleines Zeichen für Bilder, die nur nebenbei gezeigt werden.
+/// Small sign for photos that are shown only in passing.
 struct VerdictDot: View {
     let verdict: Verdict
     var body: some View {

@@ -7,7 +7,7 @@ struct LichtpultApp: App {
     var body: some Scene {
         Window("Lichtpult", id: "main") {
             RootView().environment(model).frame(minWidth: 1000, minHeight: 660)
-                #if PRUEFSTAND
+                #if TESTBED
                 .task { await Snapshots.runIfAsked(model) }
                 #endif
         }
@@ -46,7 +46,7 @@ struct RootView: View {
                 }
                 .overlay { if model.loupeID != nil { LoupeView() } }
                 .overlay(alignment: .bottom) { Toast() }
-            } else { Welcome() }
+            } else { Onboarding() }
         }
         .background(Ink.table.ignoresSafeArea())
         .foregroundStyle(Ink.text).tint(Ink.accent)
@@ -84,37 +84,5 @@ struct Toast: View {
             .shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.bottom, 20)
             .task(id: n) { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { model.notice = nil } }
         }
-    }
-}
-
-struct Welcome: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        @Bindable var model = model
-        VStack(alignment: .leading, spacing: 0) {
-            if model.phase == .denied {
-                Text(L("Lichtpult cannot read your photos")).font(.display)
-                Text(L("In System Settings, allow full access under “Photos”."))
-                    .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
-                HStack {
-                    Button(L("Open System Settings")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!) }.buttonStyle(PultButton(role: .primary))
-                    Button(L("Open library")) { Task { await model.openPhotos() } }.buttonStyle(PultButton())
-                }.padding(.top, 28)
-            } else {
-                Text(L("Put your photos on the light table")).font(.display)
-                Text(L("It finds what can go. You decide."))
-                    .font(.system(size: 15)).foregroundStyle(Ink.muted).lineSpacing(4).padding(.top, 12)
-                HStack {
-                    Button(L("Open Photos library")) { Task { await model.openPhotos() } }.buttonStyle(PultButton(role: .primary)).keyboardShortcut(.defaultAction)
-                    Button(L("Choose folder …")) { model.chooseFolder() }.buttonStyle(PultButton())
-                }.padding(.top, 28)
-                VStack(alignment: .leading, spacing: 10) {
-                    Label(L("Everything stays on this Mac"), systemImage: "lock")
-                    Label(L("Only what you confirm is deleted"), systemImage: "eye")
-                    Toggle(L("Load missing previews from iCloud"), isOn: $model.network).toggleStyle(.checkbox).padding(.top, 6)
-                }.font(.row).foregroundStyle(Ink.muted).padding(.top, 36)
-            }
-        }
-        .frame(width: 560, alignment: .leading).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

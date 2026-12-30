@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-/// Lokale Datenbank: Messwerte, Vektoren und deine Markierungen. Bilder selbst werden nie kopiert.
+/// Local database: measurements, vectors and marks. The photos themselves are never copied.
 public final class Store: @unchecked Sendable {
     public enum VectorKind: String, Sendable { case vision, siglip, so400m = "siglip-so400m" }
     struct Failure: LocalizedError { let errorDescription: String? }
@@ -26,11 +26,11 @@ public final class Store: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS preferences_win ON preferences(win);
         CREATE INDEX IF NOT EXISTS preferences_lose ON preferences(lose);
         """)
-        // Bis Version 1.2 behielten Lektionen die Kennung gelöschter Bilder.
+        // Up to version 1.2, lessons kept the identifier of deleted photos.
         try exec("UPDATE lessons SET id='entfernt-'||hex(randomblob(16)) WHERE id NOT LIKE 'entfernt-%' AND id NOT IN (SELECT id FROM items)")
         clearJournal()
     }
-    /// Gelöschtes steht sonst noch lesbar in der WAL-Datei. Gelingt es gerade nicht, holt es der nächste Start nach.
+    /// Otherwise deleted data stays readable in the WAL file. If this fails now, the next start does it.
     private func clearJournal() { lock.lock(); defer { lock.unlock() }; try? exec("PRAGMA wal_checkpoint(TRUNCATE)") }
     deinit { sqlite3_close_v2(db) }
 
@@ -55,7 +55,7 @@ public final class Store: @unchecked Sendable {
         _ = d.withUnsafeBytes { sqlite3_bind_blob(s, i, $0.baseAddress, Int32(d.count), Self.transient) }
     }
     private func column(_ s: OpaquePointer, _ i: Int32) -> Data {
-        // Leere Werte liefert SQLite als nil, auch aus einer beschädigten Datenbank.
+        // SQLite returns empty values as nil, also from a damaged database.
         guard let p = sqlite3_column_blob(s, i) else { return Data() }
         return Data(bytes: p, count: Int(sqlite3_column_bytes(s, i)))
     }
@@ -74,7 +74,7 @@ public final class Store: @unchecked Sendable {
         return out
     }
 
-    /// `clearingStaleMarks`: Hat sich eine Datei geändert, verfallen Löschmarke und alte Vektoren in derselben Transaktion.
+    /// `clearingStaleMarks`: if a file changed, its delete mark and old vectors expire in the same transaction.
     public func save(_ batch: [(Item, [VectorKind: [Float]])], clearingStaleMarks: Bool = false) throws {
         let enc = JSONEncoder(), dec = JSONDecoder()
         try transaction {
@@ -114,7 +114,7 @@ public final class Store: @unchecked Sendable {
         return out
     }
 
-    /// Entfernt nur Einträge aus dieser Datenbank, niemals Bilder. Gelerntes bleibt, verliert aber jeden Verweis auf das Bild.
+    /// Removes only entries of this database, never photos. Lessons stay but lose every reference to the photo.
     public func forget(_ ids: [String]) throws {
         try transaction {
             for id in ids { for t in ["items", "vectors", "marks"] { try run("DELETE FROM \(t) WHERE id=?", { self.text($0, 1, id) }) } }
@@ -127,7 +127,7 @@ public final class Store: @unchecked Sendable {
         }
         if !ids.isEmpty { clearJournal() }
     }
-    /// Zum Lernen reichen Messwerte, Maße und der Tag. Name, Kennung, Serie und Uhrzeit kommen nicht in den Datensatz.
+    /// Measurements, dimensions and the day are enough for learning. Name, identifier, burst and time are not in the record.
     private static func slim(_ i: Item) -> Item {
         let day = i.created.map { Date(timeIntervalSince1970: (($0.timeIntervalSince1970 / 86400).rounded(.down) + 0.5) * 86400) }
         var s = Item(id: "", name: "", created: day, modified: nil, width: i.width, height: i.height, favorite: i.favorite)
@@ -136,7 +136,7 @@ public final class Store: @unchecked Sendable {
 
     public struct Deleted: Equatable, Sendable { public var count = 0; public var bytes: Int64 = 0; public var since: Date?; public init() {} }
 
-    /// Nur für die Bilanz. Wird nach jedem erfolgreichen Löschen geschrieben.
+    /// Only for the statistics. Written after each successful deletion.
     public func logDeletion(count: Int, bytes: Int64, at: Date = Date()) throws {
         lock.lock(); defer { lock.unlock() }
         try run("INSERT INTO deletions VALUES(?,?,?)", { sqlite3_bind_double($0, 1, at.timeIntervalSince1970); sqlite3_bind_int64($0, 2, Int64(count)); sqlite3_bind_int64($0, 3, bytes) })
@@ -151,7 +151,7 @@ public final class Store: @unchecked Sendable {
         return d
     }
 
-    /// Entscheidungen zu Zweckfotos. Sie bleiben auch nach dem Löschen eines Bildes, sonst wäre das Gelernte gleich wieder weg.
+    /// Decisions about reminder photos. They stay after a photo is deleted, otherwise the lesson would be lost at once.
     public func learn(_ new: [Lesson], forget: [String] = [], kind: VectorKind, at: Date = Date()) throws {
         try transaction {
             for id in forget { try run("DELETE FROM lessons WHERE id=?", { self.text($0, 1, id) }) }
@@ -161,7 +161,7 @@ public final class Store: @unchecked Sendable {
             }
         }
     }
-    /// Die jüngsten Entscheidungen für ein Modell
+    /// The latest decisions for a model
     public func lessons(_ kind: VectorKind, limit: Int = 800) throws -> [Lesson] {
         lock.lock(); defer { lock.unlock() }
         var out: [Lesson] = []
@@ -175,7 +175,7 @@ public final class Store: @unchecked Sendable {
         clearJournal()
     }
 
-    /// Entscheidungen für das persönliche Modell. `nil` nimmt eine zurück. Auch sie überdauern das Löschen des Bildes.
+    /// Decisions for the personal model. `nil` takes one back. These also outlive the deletion of the photo.
     public func decide(_ c: [String: Decision?], kind: VectorKind, at: Date = Date()) throws {
         let enc = JSONEncoder()
         try transaction {
@@ -188,7 +188,7 @@ public final class Store: @unchecked Sendable {
             }
         }
     }
-    /// Die jüngsten Entscheidungen. Der Vektor kommt vom gewünschten Modell, wenn es das Bild kennt, sonst ist er leer.
+    /// The latest decisions. The vector comes from the requested model if it knows the photo, otherwise it is empty.
     public func decisions(_ kind: VectorKind, limit: Int = 4000) throws -> [Decision] {
         lock.lock(); defer { lock.unlock() }
         var out: [Decision] = []; let dec = JSONDecoder()
@@ -201,7 +201,7 @@ public final class Store: @unchecked Sendable {
         })
         return out
     }
-    /// Bilder in der Ablage, die vor einem Zeitpunkt einzeln und nicht in einem Schwung dort landeten
+    /// Photos in the tray that got there one by one, and not in one go, before a given time
     public func singleOuts(before: Date) throws -> Set<String> {
         lock.lock(); defer { lock.unlock() }
         var out = Set<String>()
@@ -209,7 +209,7 @@ public final class Store: @unchecked Sendable {
                 { sqlite3_bind_double($0, 1, before.timeIntervalSince1970) }, row: { s in out.insert(self.string(s, 0)) })
         return out
     }
-    /// Ersetzt, was aus den genannten Strecken gelernt wurde.
+    /// Replaces what was learned from the given scenes.
     public func prefer(_ new: [Preference], groups: [String], at: Date = Date()) throws {
         let enc = JSONEncoder()
         try transaction {
@@ -229,7 +229,7 @@ public final class Store: @unchecked Sendable {
         })
         return out
     }
-    /// Ob Markierungen aus früheren Versionen schon als Entscheidungen übernommen sind
+    /// Whether marks from earlier versions are already taken over as decisions
     public var adopted: Bool {
         get { lock.lock(); defer { lock.unlock() }; var v = 0; try? run("PRAGMA user_version", row: { v = Int(sqlite3_column_int64($0, 0)) }); return v >= 1 }
         set { lock.lock(); defer { lock.unlock() }; try? exec("PRAGMA user_version=\(newValue ? 1 : 0)") }

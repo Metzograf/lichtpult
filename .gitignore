@@ -5,3 +5,8 @@ vorschau/
 *.sqlite*
 *.mlpackage
 *.mlmodelc
+.swiftpm/
+*.dmg
+*.p8
+*.p12
+__pycache__/

@@ -1,7 +1,7 @@
 import LichtpultKit
 import SwiftUI
 
-// MARK: Übersicht
+// MARK: Overview
 
 struct Overview: View {
     @Environment(AppModel.self) private var model
@@ -41,7 +41,7 @@ struct Overview: View {
     }
 }
 
-/// Solange der Scan läuft: Fortschritt, die gerade angesehenen Bilder und was schon gefunden ist.
+/// During the scan: progress, the photos seen right now and what was found so far.
 private struct ScanHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -100,7 +100,7 @@ private struct Strip: View {
     }
 }
 
-/// Die ganze Mediathek auf einen Blick: ein Balken je Monat, der rote Teil ist misslungen.
+/// The whole library at a glance: one bar per month, the red part failed.
 struct Timeline: View {
     @Environment(AppModel.self) private var model
     @State private var hover: Int?
@@ -130,7 +130,7 @@ struct Timeline: View {
                     var lastLabel: CGFloat = -100
                     for (i, m) in s.enumerated() {
                         let x = CGFloat(i) * w, bw = max(1, min(26, w - (w > 4 ? 2 : 0.5)))
-                        // Wurzel statt linear, sonst verschwinden ruhige Monate neben dem Urlaub.
+                        // Square root instead of linear, otherwise quiet months disappear next to a vacation.
                         let h = m.total == 0 ? 0 : max(3, base * sqrt(Double(m.total) / Double(top)))
                         let bad = m.total == 0 ? 0 : h * Double(m.bad) / Double(m.total)
                         c.fill(Path(roundedRect: CGRect(x: x, y: base - h, width: bw, height: h), cornerRadius: min(2, bw / 3)), with: .color(hover == i ? Ink.accent : Ink.accent.opacity(0.32)))
@@ -150,7 +150,7 @@ struct Timeline: View {
     }
 }
 
-// MARK: Kategorien
+// MARK: Categories
 
 struct FindingView: View {
     @Environment(AppModel.self) private var model
@@ -183,7 +183,7 @@ struct MonthView: View {
     }
 }
 
-// MARK: Strecken und Duplikate
+// MARK: Scenes and duplicates
 
 struct GroupsView: View {
     enum Kind { case series, duplicates }
@@ -237,11 +237,11 @@ private struct GroupRow: View {
     }
 }
 
-// MARK: Suche
+// MARK: Search
 
 struct SearchView: View {
     @Environment(AppModel.self) private var model
-    #if PRUEFSTAND
+    #if TESTBED
     @State private var query = Snapshots.query
     #else
     @State private var query = ""
@@ -264,7 +264,7 @@ struct SearchView: View {
                 .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(focus ? Ink.accent : Ink.line, lineWidth: focus ? 2 : 1) }
                 .padding(.horizontal, 32).padding(.top, 14).padding(.bottom, 16)
                 .onAppear { focus = true }
-                .task { _ = await model.search("photo") }   // Textmodell vorwärmen
+                .task { _ = await model.search("photo") }   // warm up the text model
                 .task(id: query) {
                     try? await Task.sleep(for: .seconds(0.25)); if Task.isCancelled { return }
                     let q = query.trimmingCharacters(in: .whitespaces), late = Task { try? await Task.sleep(for: .seconds(0.4)); if !Task.isCancelled { busy = true } }
@@ -292,7 +292,7 @@ struct SearchView: View {
     }
 }
 
-// MARK: Ablage
+// MARK: Tray
 
 struct TrayView: View {
     @Environment(AppModel.self) private var model
@@ -363,7 +363,7 @@ struct TrayView: View {
     if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
 }
 
-/// Eine Serienaufnahme, die erst zum Teil in der Ablage liegt. Sie wird löschbar, sobald auch der Rest dort ist.
+/// A burst that is only partly in the tray. It can be deleted as soon as the rest is there too.
 private struct BurstRow: View {
     @Environment(AppModel.self) private var model
     let burst: AppModel.Burst
@@ -435,7 +435,7 @@ struct ConfirmDelete: View {
             }.padding(.top, 24)
         }.padding(26).frame(width: 490).background(Ink.pane).foregroundStyle(Ink.text).interactiveDismissDisabled(model.deleting)
     }
-    /// Der erste Versuch dieser Art auf diesem Mac: eine Serie allein, mit einer Zahl zum Vergleichen
+    /// The first attempt of this kind on this Mac: one burst alone, with a number to compare
     private var probe: some View {
         let n = plan.probe.count, more = ids.count > n
         return HStack(alignment: .top, spacing: 4) {

@@ -1,7 +1,7 @@
 import LichtpultKit
 import SwiftUI
 
-/// Zeigt den echten Rechenweg des persönlichen Modells, mit den Zahlen dieser Mediathek statt mit einem Schaubild.
+/// Shows the real calculation of the personal model, with the numbers of this library instead of a diagram.
 struct HowItLearns: View {
     @Environment(AppModel.self) private var model
     @State private var examples: [String] = []
@@ -34,7 +34,7 @@ struct HowItLearns: View {
         .onChange(of: model.tasteValues.count) { examples = model.tasteExamples(); at = 0 }
     }
     private var height: CGFloat {
-        #if PRUEFSTAND
+        #if TESTBED
         if Snapshots.tall { return 1960 }
         #endif
         return 700
@@ -123,7 +123,7 @@ struct HowItLearns: View {
         }
     }
 
-    // MARK: Strecken
+    // MARK: Scenes
 
     @ViewBuilder private var series: some View {
         let n = model.preferences.count, r = model.learning ? model.pickRule : nil
@@ -138,9 +138,9 @@ struct HowItLearns: View {
         }
     }
 
-    // MARK: Bausteine
+    // MARK: Building blocks
 
-    /// Die Nummern stehen für eine echte Reihenfolge: Jeder Schritt braucht das Ergebnis des vorigen.
+    /// The numbers stand for a real order: each step needs the result of the previous one.
     private func step<C: View>(_ n: Int, _ title: String, _ info: String, last: Bool = false, @ViewBuilder _ c: () -> C) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 6) {
@@ -153,12 +153,12 @@ struct HowItLearns: View {
     }
 }
 
-/// Der echte Vektor eines Bildes als Strichcode
+/// The real vector of a photo as a bar code
 private struct Barcode: View {
     let values: [Float]
     var body: some View {
         Canvas { c, s in
-            // Einzelne Ausreißer sollen den Rest nicht blass machen.
+            // Single outliers must not make the rest pale.
             let top = max(1e-4, values.map(abs).sorted()[values.count * 97 / 100]), w = s.width / CGFloat(values.count)
             c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Ink.sunken))
             for (i, v) in values.enumerated() { c.fill(Path(CGRect(x: CGFloat(i) * w, y: 0, width: w + 0.3, height: s.height)), with: .color(Ink.accent.opacity(Double(min(1, abs(v) / top)) * 0.9))) }
@@ -166,7 +166,7 @@ private struct Barcode: View {
     }
 }
 
-/// Behalten nach oben, Weg nach unten, von links „bleibt“ nach rechts „kommt weg“
+/// Keep points up, remove points down, from "stays" on the left to "goes" on the right
 private struct Split: View {
     let tested: [Taste.Tested]; let limit: Double?
     var body: some View {
@@ -196,7 +196,7 @@ private struct Split: View {
     }
 }
 
-/// Von Raten (50) bis fehlerfrei (100), mit der Marke, ab der Vorschläge erscheinen
+/// From guessing (50) to perfect (100), with the mark from which suggestions appear
 private struct Scale: View {
     let value: Double
     var body: some View {
@@ -212,7 +212,7 @@ private struct Scale: View {
     }
 }
 
-/// Ein Balken von der Mitte: links für Behalten, rechts für Weg
+/// A bar from the center: left for keep, right for remove
 private struct Push: View {
     let part: CGFloat
     var body: some View {

@@ -1,17 +1,17 @@
 import Foundation
 
-/// Eine Serienaufnahme, wie die Mediathek sie jetzt gerade kennt.
+/// A burst as the library knows it right now.
 ///
-/// Am 2026-12-28 mit erzeugten Bildern unter iOS 26.3 im Simulator nachgemessen, Apple dokumentiert es nicht:
-/// Löscht man das Titelbild (`representsBurst`), verschwindet die ganze Serie, auch wenn nur das Titelbild gemeint war.
-/// Löscht man andere Bilder, verschwinden genau diese. Ein Favorit ändert das Titelbild nicht.
-/// Unter macOS ist das nicht getestet. Deshalb löscht `PhotosLibrary` beim ersten Mal nur aus einer Serie und sieht nach.
+/// Measured on 2026-12-28 with generated photos in the iOS 26.3 simulator, Apple does not document it:
+/// Deleting the key photo (`representsBurst`) removes the whole burst, even if only the key photo was meant.
+/// Deleting other photos removes exactly those. A favorite does not change the key photo.
+/// This is not tested on macOS. For this reason, `PhotosLibrary` first deletes from one burst only and then checks.
 public struct BurstState: Sendable, Equatable {
     public var members: Set<String>, leads: Set<String>
-    /// In der Fotos-App wurde schon eine Auswahl getroffen. Wie sich Löschen dann verhält, ist nicht geprüft.
+    /// A selection was already made in the Photos app. How deletion behaves then is not tested.
     public var picked: Bool
     public init(members: Set<String>, leads: Set<String>, picked: Bool) { self.members = members; self.leads = leads; self.picked = picked }
-    /// Was sich löschen lässt, ohne dass ein nicht gewähltes Bild mit verschwindet
+    /// What can be deleted without also losing a photo that was not chosen
     public func deletable(_ chosen: Set<String>, partly: Bool = true) -> Set<String> {
         if members.isSubset(of: chosen) { return members }
         guard partly, !picked, leads.count == 1, leads.isSubset(of: members) else { return [] }
@@ -19,15 +19,15 @@ public struct BurstState: Sendable, Equatable {
     }
 }
 
-/// Zerlegt eine Löschung danach, ob Bilder aus derselben Serie übrig bleiben.
+/// Splits a deletion by whether photos of the same burst remain.
 public struct BurstPlan: Sendable {
-    /// Bilder, die nicht gelöscht werden dürfen
+    /// Photos that must not be deleted
     public private(set) var blocked = Set<String>()
-    /// Gewählte Bilder aus Serien, von denen etwas übrig bleibt
+    /// Chosen photos from bursts of which something remains
     public private(set) var partial = Set<String>()
-    /// Bilder dieser Serien, die danach noch da sein müssen
+    /// Photos of these bursts that must still exist afterwards
     public private(set) var siblings = Set<String>()
-    /// Die kleinste dieser Löschungen, als erster Versuch
+    /// The smallest of these deletions, as a first attempt
     public private(set) var probe: [String] = []
     public init(_ ids: [String], burst: (String) -> String?, states: [String: BurstState], partly: Bool = true) {
         let chosen = Set(ids)
@@ -45,7 +45,7 @@ public struct BurstPlan: Sendable {
 
 public struct TrashResult: Sendable {
     public var gone: Set<String>
-    /// Nicht gewählte Bilder, die trotzdem verschwunden sind. Muss immer leer sein, sonst wird gewarnt.
+    /// Photos that disappeared although they were not chosen. Must always be empty, otherwise the app warns.
     public var lost: Set<String>
     public init(gone: Set<String>, lost: Set<String> = []) { self.gone = gone; self.lost = lost }
 }

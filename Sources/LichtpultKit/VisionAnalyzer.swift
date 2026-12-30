@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Vision
 
-/// Apples eingebaute Modelle: Bildvektor, Ästhetik, Gesichter, verschmierte Linse. Alles lokal.
+/// Apple's built-in models: image vector, aesthetics, faces, smudged lens. All on this Mac.
 public enum VisionAnalyzer {
     public struct Output: Sendable { public var metrics: Metrics; public var featurePrint: [Float]? }
 
@@ -16,7 +16,7 @@ public enum VisionAnalyzer {
         if let s = await score { m.aesthetic = s.overallScore; m.utility = s.isUtility }
         if let f = await faces {
             m.faces = f.count
-            // Das schlechteste größere Gesicht entscheidet: ein Gruppenbild ist nur so gut wie sein Blinzler.
+            // The worst of the larger faces decides: a group photo is only as good as the person who blinks.
             m.faceQuality = f.compactMap { $0.captureQuality?.score }.min() ?? 0
         }
         if let s = await smudge { m.smudge = s.confidence }

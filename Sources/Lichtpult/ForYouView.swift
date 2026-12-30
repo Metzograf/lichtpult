@@ -1,7 +1,7 @@
 import LichtpultKit
 import SwiftUI
 
-/// Was das persönliche Modell für überflüssig hält, die sichersten Fälle zuerst.
+/// What the personal model considers unnecessary, the safest cases first.
 struct ForYouView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -34,7 +34,7 @@ struct ForYouView: View {
     }
 }
 
-/// Ein paar Bilder zum schnellen Entscheiden. Gefragt wird, was dem Modell am meisten hilft.
+/// A few photos for quick decisions. The app asks for what helps the model most.
 private struct Questions: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -87,7 +87,7 @@ private struct Questions: View {
     }
 }
 
-/// Was gelernt wurde, und der Schalter dafür.
+/// What was learned, and the switch for it.
 struct LearnSettings: View {
     @Environment(AppModel.self) private var model
     @State private var asking = false

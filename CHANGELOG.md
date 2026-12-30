@@ -1,0 +1,24 @@
+# Changelog
+
+This project uses [Semantic Versioning](https://semver.org). Each version has a git tag such as `v1.14.0`.
+
+## 1.14.0
+
+### Added
+
+- A first start in three steps: allow access to your photos, choose an image model, start the scan. The model loads in the background.
+- The sidebar shows the progress of the model download.
+- Disk image with instructions for the first start.
+
+### Security
+
+- A decision never applies to a different photo that was saved at the same path. The app compares the date and the size of the file.
+- The deletion does not follow links out of the open folder.
+- The app cleans deleted data out of the database files on the disk.
+- The database of each folder has a name without collisions. The app takes over existing databases.
+- The scan does not download files that are only in the cloud.
+- Downloads stop at the expected size.
+
+## 1.13.0
+
+The first version in this changelog.

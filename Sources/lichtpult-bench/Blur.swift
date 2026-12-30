@@ -1,7 +1,7 @@
 import Foundation
 import LichtpultKit
 
-/// Misst alles, was zur Unschärfe gespeichert wird, dazu die Nähe zu Beschreibungen. Eine Zeile je Bild, mit Tabulatoren.
+/// Measures everything that is stored about blur, plus the similarity to descriptions. One line per photo, with tabs.
 func blurTable(_ folder: URL, _ modelFolder: URL) async throws {
     let model = try SigLIP(.base, folder: modelFolder), lib = FolderLibrary(root: folder)
     let texts = ["a blurry photo", "a blurry photo with motion blur", "an out of focus photo", "a sharp photo", "a sharp, detailed photo in focus", "a photo"]
@@ -15,14 +15,14 @@ func blurTable(_ folder: URL, _ modelFolder: URL) async throws {
     }
 }
 
-/// Nur Summen aus einer KOPIE der Datenbank: Wie viele Bilder träfe die Regel, und wie oft träfe sie behaltene?
+/// Only totals from a COPY of the database: how many photos would the rule find, and how often would it find kept ones?
 func blurTotals(_ copy: URL, _ modelFolder: URL) throws {
-    guard !copy.path.hasPrefix(URL.applicationSupportDirectory.path) else { print("Bitte eine Kopie angeben."); exit(2) }
+    guard !copy.path.hasPrefix(URL.applicationSupportDirectory.path) else { print("Pass a copy of the database."); exit(2) }
     let model = try SigLIP(.base, folder: modelFolder), s = try Store(url: copy), v = try s.vectors(model.model.kind), marks = try s.marks()
     let t = try ["a blurry photo", "a blurry photo with motion blur", "an out of focus photo", "a photo"].map { try model.embed(text: $0) }
     func dot(_ a: [Float], _ b: [Float]) -> Float { zip(a, b).reduce(Float(0)) { $0 + $1.0 * $1.1 } }
     let j = Judge()
-    print("alt\tneu\tbew\tzustand\tbehalten\tfavorit\tbefund\taes\tsmudge\tstd")
+    print("old\tnew\tmotion\tstate\tkept\tfavorite\tfinding\taes\tsmudge\tstd")
     for i in try s.items() where i.kind == .photo && i.state == .analyzed {
         guard let m = i.metrics, m.analyzedPixels >= 300, let e = v.vector(i.id) else { continue }
         let d = t.map { dot($0, e) }

@@ -7,7 +7,7 @@ public struct ScanProgress: Sendable {
     public init() {}
 }
 
-/// Liest nur. Unveränderte Bilder werden übersprungen, ein abgebrochener Scan macht beim nächsten Mal weiter.
+/// Only reads. Unchanged photos are skipped, a canceled scan continues the next time.
 public struct PhotoScanner: Sendable {
     public typealias Batch = [(Item, [Store.VectorKind: [Float]])]
     public var source: any PhotoSource
@@ -23,9 +23,9 @@ public struct PhotoScanner: Sendable {
         let listed = try await source.list()
         let present = Set(listed.map(\.id))
         let missing = known.keys.filter { !present.contains($0) }
-        // Eine plötzlich leere Quelle heißt eher „Zugriff weg“ als „alles gelöscht“. Dann nichts vergessen.
+        // A source that is suddenly empty rather means "no access" than "all deleted". Then forget nothing.
         if !missing.isEmpty, !listed.isEmpty { 
-            // Fehlt auf einmal viel, wurde eher die Mediathek gewechselt: nur ausblenden, Auswertung behalten.
+            // If a lot is missing at once, the library was probably changed: only hide the photos, keep the results.
             if missing.count <= max(50, known.count / 10) { try store.forget(source.confirmedMissing(missing)) }
             await gone(missing)
         }
@@ -48,7 +48,7 @@ public struct PhotoScanner: Sendable {
             var it = todo.makeIterator()
             for _ in 0..<6 { if let n = it.next() { group.addTask { await work(n) } } }
             while let r = try await group.next() {
-                // Beim Anhalten geht nichts verloren, was schon ausgewertet ist.
+                // Stopping loses nothing that is already analyzed.
                 if Task.isCancelled { if !batch.isEmpty { try save(batch); await update(batch, p) }; throw CancellationError() }
                 batch.append(r); processed += 1; p.done += 1
                 if let n = it.next() { group.addTask { await work(n) } }
@@ -65,14 +65,14 @@ public struct PhotoScanner: Sendable {
 
     private func isUnchanged(_ a: Item, _ b: Item) -> Bool { source.isPhotosLibrary ? a.modified == b.modified : a.isSameFile(as: b) }
 
-    /// Vorhandene Ergebnisse werden nur durch bessere ersetzt: Lässt sich ein Bild gerade nicht laden, bleibt der alte Stand.
+    /// Existing results are replaced only by better ones: if a photo cannot be loaded right now, the old state stays.
     func analyze(_ input: Item, known: Item?, embedded: Bool) async -> (Item, [Store.VectorKind: [Float]]) {
         var item = input
-        // Im Ordner kann unter demselben Pfad ein anderes Bild liegen, dann gilt der alte Stand nicht mehr.
+        // In a folder, a different photo can be at the same path, then the old state is no longer valid.
         var old = known?.state == .analyzed && (source.isPhotosLibrary || known.map { isUnchanged($0, input) } == true) ? known : nil
         old?.favorite = input.favorite
         if let old, isUnchanged(old, input), !(old.needsBetterPreview && network) {
-            // Das Bild ist unverändert ausgewertet, es fehlt höchstens der Vektor des gewählten Modells.
+            // The photo is analyzed and unchanged, at most the vector of the chosen model is missing.
             guard let siglip, !embedded, let cg = await source.image(item.id, edge: Quality.workingEdge, network: network).image,
                   let e = try? siglip.embed(image: cg) else { return (old, [:]) }
             return (old, [siglip.model.kind: e])

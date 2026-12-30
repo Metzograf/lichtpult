@@ -15,7 +15,7 @@ struct LoupeView: View {
             HStack(spacing: 0) {
                 ZStack {
                     Ink.sunken
-                    // Das Bild bleibt hier immer unverändert sichtbar, die Entscheidung zeigt nur der Rahmen.
+                    // The photo itself always stays unchanged here, only the frame shows the decision.
                     if let im = (shown?.version == version ? shown?.image : nil) ?? model.cached(id, 400) {
                         Image(nsImage: im).resizable().aspectRatio(contentMode: .fit).clipShape(.rect(cornerRadius: 4))
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(verdict.color, lineWidth: 3).padding(-8).opacity(verdict == .open ? 0 : 1).animation(.easeOut(duration: 0.15), value: verdict) }
@@ -51,7 +51,7 @@ struct LoupeView: View {
         }
     }
 
-    /// Erst zeigen, was auf dem Mac liegt. Ist das zu klein, kommt von selbst eine mittlere Fassung aus iCloud.
+    /// First show what is on the Mac. If that is too small, a medium version arrives from iCloud by itself.
     private func load(_ item: Item, _ version: String) async {
         cloud = .none
         func show(_ c: CGImage) { shown = (version, NSImage(cgImage: c, size: .init(width: c.width, height: c.height))) }
@@ -60,7 +60,7 @@ struct LoupeView: View {
         if let c = local.image { show(c) }
         guard item.kind == .photo, local.isTooSmall(for: item) else { return }
         cloud = .loading
-        try? await Task.sleep(for: .seconds(0.2))   // beim schnellen Blättern nichts laden
+        try? await Task.sleep(for: .seconds(0.2))   // load nothing while paging quickly
         if Task.isCancelled { return }
         let big = await model.large(item.id, network: true)
         guard !Task.isCancelled else { return }

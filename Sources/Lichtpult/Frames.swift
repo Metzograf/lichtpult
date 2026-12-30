@@ -19,11 +19,11 @@ struct Thumb: View {
     }
 }
 
-/// Kontaktbogen mit Tastatursteuerung.
+/// Contact sheet with keyboard control.
 struct ContactSheet: View {
     @Environment(AppModel.self) private var model
     let ids: [String]
-    /// In der Suche aus: sonst springt der Fokus beim Tippen ins Raster und ein „x“ würde ein Bild aussortieren.
+    /// Off in the search: otherwise the focus jumps into the grid while typing, and an "x" would reject a photo.
     var takesFocus = true
     var caption: ((Item) -> String?)?
     var inTray = false
@@ -31,7 +31,7 @@ struct ContactSheet: View {
     @State private var cursor: String?
     @State private var columns = 5
     @FocusState private var focused: Bool
-    /// Der Rahmen zeigt nur bei Tastaturbedienung, wo man steht. Mit der Maus sieht man das ohnehin.
+    /// The frame shows the position only for keyboard use. With the mouse it is obvious.
     @State private var byKey = false
     @State private var keyed = Date.distantPast
     var body: some View {
@@ -40,7 +40,7 @@ struct ContactSheet: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                     ForEach(ids, id: \.self) { id in
                         Frame(id: id, list: ids, focused: focused && byKey && cursor == id, caption: model.byID[id].flatMap { caption?($0) }, inTray: inTray, onHover: { near in
-                            // X und K gelten für das Bild unter der Maus. Beim Blättern mit den Pfeilen zählt die Maus kurz nicht.
+                            // X and K apply to the photo under the pointer. After an arrow key, the pointer does not count for a moment.
                             if near, Date().timeIntervalSince(keyed) > 0.4 { cursor = id; byKey = false }
                         })
                             .aspectRatio(1, contentMode: .fit).id(id)
@@ -79,7 +79,7 @@ struct PageHead<Trailing: View>: View {
     }
 }
 
-/// Der einzige Ort für Erklärungen: ein kleines i, das sie erst auf Klick zeigt.
+/// The only place for explanations: a small i that shows them only on click.
 struct InfoDot: View {
     let text: String
     @State private var open = false
@@ -96,11 +96,11 @@ struct InfoDot: View {
     }
 }
 
-/// Ein Regler, der überall dasselbe heißt: nach rechts kommen mehr Bilder.
+/// A slider that means the same everywhere: more photos to the right.
 struct LessMore: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
-    /// Für Werte, bei denen eine höhere Zahl weniger Treffer bedeutet.
+    /// For values where a higher number means fewer matches.
     var flipped = false
     var width: CGFloat? = 110
     var body: some View {
@@ -112,7 +112,7 @@ struct LessMore: View {
     }
 }
 
-/// Legt alles Offene ab. Ist nichts mehr offen, steht hier nur noch ein Haken.
+/// Puts everything undecided in the tray. If nothing is left, only a check mark stays here.
 struct PutAway: View {
     let count: Int; var role = PultButton.Role.plain; let act: () -> Void
     var body: some View {
@@ -121,7 +121,7 @@ struct PutAway: View {
     }
 }
 
-/// Pfeil links neben der Überschrift, führt dorthin zurück, wo man herkam.
+/// Arrow left of the title, leads back to where the user came from.
 struct BackButton: View {
     let act: () -> Void
     @State private var hover = false

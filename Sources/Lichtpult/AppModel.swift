@@ -51,18 +51,18 @@ final class AppModel {
     private(set) var marks: [String: Mark] = [:]
     private(set) var out: [String] = []
     private(set) var outBytes: Int64 = 0
-    /// Was mit Lichtpult schon gelöscht wurde
+    /// What Lichtpult has deleted so far
     private(set) var deleted = Store.Deleted()
 
     var progress = ScanProgress()
     var scanning = false
-    /// Zuletzt angesehene Bilder für den laufenden Streifen, neueste zuerst
+    /// Photos seen last, for the moving strip, newest first
     private(set) var recent: [String] = []
     var scanError: String?
     var notice: String? { didSet { noticeUndoes = false } }
-    /// Nur nach dem Ablegen bietet der Hinweis „Rückgängig“ an.
+    /// The notice offers "Undo" only after something went to the tray.
     private(set) var noticeUndoes = false
-    var loupe: [String] = []      // Reihenfolge zum Blättern
+    var loupe: [String] = []      // Order for paging
     var loupeID: String?
     var confirming = false
     var deleting = false
@@ -78,7 +78,7 @@ final class AppModel {
 
     var siglip: SigLIP?
     private(set) var activeModel = EmbeddingModel.all.first { $0.id == UserDefaults.standard.string(forKey: "modell") } ?? .base
-    /// Belegter Platz je eingerichtetem Modell
+    /// Disk space per installed model
     private(set) var installed: [String: Int64] = [:]
     private(set) var vectorCounts: [Store.VectorKind: Int] = [:]
     private(set) var installing: String?
@@ -88,30 +88,30 @@ final class AppModel {
     var modelError: String?
     private(set) var searchable = 0
 
-    // Persönliches Modell
+    // Personal model
     var learning = UserDefaults.standard.object(forKey: "lernen") as? Bool ?? true { didSet { if learning != oldValue { UserDefaults.standard.set(learning, forKey: "lernen"); retrain(after: 0); refreshPurpose() } } }
     private(set) var decisions: [String: Decision] = [:]
-    private(set) var preferences: [String: [Preference]] = [:]     // nach Strecke
+    private(set) var preferences: [String: [Preference]] = [:]     // by scene
     private(set) var taste: Taste?
     private(set) var pickRule: PickRule?
     private(set) var tasteValues: [String: Float] = [:]
-    /// Vorschläge und Fragen, eingefroren solange die Seite offen ist
+    /// Suggestions and questions, frozen while the page is open
     private(set) var forYou: [String] = []
     private(set) var questions: [String] = []
-    /// So viele Entscheidungen kamen dazu, seit die Seite sortiert wurde.
+    /// Number of decisions made since the page was sorted
     private(set) var newSince = 0
-    /// Was eine Sammelaktion wirklich ablegen würde
+    /// What a bulk action would really put in the tray
     func undecided(_ ids: [String]) -> [String] { ids.filter { !isOut($0) && marks[$0] != .keep && byID[$0]?.favorite != true } }
     var forYouLimit = 0.75 { didSet { if forYouLimit != oldValue { fillForYou() } } }
     var forYouFaces = false { didSet { if forYouFaces != oldValue { fillForYou() } } }
-    /// Im Einsatz: die gelernte Regel nur, wenn sie nachweislich besser trifft.
+    /// In use: the learned rule only if it is measurably better.
     private var pick = PickRule()
     @ObservationIgnored private var stash: [String: Decision] = [:]
     @ObservationIgnored private var undoDecisions: [[String: Decision?]] = []
     @ObservationIgnored private var trainTask: Task<Void, Never>?
     @ObservationIgnored private var seriesOf: [String: Int] = [:]
 
-    // Zweckfotos
+    // Reminder photos
     private(set) var purpose = PurposeResult()
     private(set) var purposeReady = false
     private(set) var lessons: [Lesson] = []
@@ -119,13 +119,13 @@ final class AppModel {
         didSet { if purposeOptions != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(purposeOptions), forKey: "zweckfotos"); refreshPurpose(after: 0.2) } }
     }
     struct Alike { var title = "", seed: [String] = [], center: [Float] = [], ids: [String] = [], faces = false}
-    /// Wohin „Zurück“ führt, samt Regler und Großansicht von dort
+    /// Where "Back" leads, with the slider and the large view from there
     private struct Place { var section: Section, alike: Alike, reach: Double, loupeID: String?, loupe: [String] }
     @ObservationIgnored private var trail: [Place] = []
-    /// Filter und Stelle auf der Seite Zweckfotos, damit man nach „Mehr davon“ dort weitermacht
+    /// Filter and position on the reminder photos page, to continue there after "More like this"
     var purposeOnly: String?
     @ObservationIgnored var purposeAnchor: String?
-    /// Einzeln markierte Bilder aus der Zeit, als schon das Vergrößern markierte (bis Version 1.3)
+    /// Photos marked one by one when enlarging still marked them (up to version 1.3)
     private var oldSingles: Set<String> = []
     var suspects: [String] { oldSingles.isEmpty ? [] : out.filter(oldSingles.contains) }
     private(set) var alike = Alike()
@@ -137,7 +137,7 @@ final class AppModel {
     private var store: Store?
     @ObservationIgnored private var vision = VectorIndex()
     @ObservationIgnored private var clip = VectorIndex()
-    /// Zählt Quellenwechsel, damit ein auslaufender Scan nichts in die neue Quelle schreibt.
+    /// Counts source changes, so that a scan that is ending writes nothing into the new source.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var deriveTask: Task<Void, Never>?
@@ -146,8 +146,8 @@ final class AppModel {
 
     struct MonthBar: Identifiable, Hashable { var month: Date; var total = 0; var bad = 0; var bytes: Int64 = 0; var id: Date { month } }
 
-    #if PRUEFSTAND
-    static let support = ProcessInfo.processInfo.environment["LICHTPULT_ABLAGE"].map { URL(fileURLWithPath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Lichtpult")
+    #if TESTBED
+    static let support = ProcessInfo.processInfo.environment["LICHTPULT_DATA"].map { URL(fileURLWithPath: $0) } ?? URL.applicationSupportDirectory.appending(path: "Lichtpult")
     #else
     static let support = URL.applicationSupportDirectory.appending(path: "Lichtpult")
     #endif
@@ -155,9 +155,10 @@ final class AppModel {
 
     init() {
         thumbs.totalCostLimit = 400_000_000
-        #if PRUEFSTAND
-        // Testordner: läuft mit eigener Datenbank und fragt nie nach der Fotos-Mediathek.
-        if let p = ProcessInfo.processInfo.environment["LICHTPULT_ORDNER"] { open(folder: URL(fileURLWithPath: p)); return }
+        #if TESTBED
+        // Test folder: runs with its own database and never asks for the photo library.
+        if ProcessInfo.processInfo.environment["LICHTPULT_ONBOARDING"] != nil { return }
+        if let p = ProcessInfo.processInfo.environment["LICHTPULT_FOLDER"] { open(folder: URL(fileURLWithPath: p)); return }
         #endif
         switch UserDefaults.standard.string(forKey: "quelle") {
         case "fotos" where PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized: open(PhotosLibrary(), db: "fotos")
@@ -166,21 +167,52 @@ final class AppModel {
         }
     }
 
-    // MARK: Quelle
+    // MARK: Source
+
+    /// Asks macOS for access but opens nothing yet.
+    func askForPhotos() async -> Bool {
+        #if TESTBED
+        if Snapshots.onboarding != nil { return true }   // Tests never ask for the real library
+        #endif
+        let s = await PhotosLibrary.authorize()
+        guard s == .authorized || s == .limited else { phase = .denied; return false }
+        return true
+    }
+    var photosAllowed: Bool { let s = PHPhotoLibrary.authorizationStatus(for: .readWrite); return s == .authorized || s == .limited }
 
     func openPhotos() async {
-        let s = await PhotosLibrary.authorize()
-        guard s == .authorized || s == .limited else { phase = .denied; return }
+        guard await askForPhotos() else { return }
         UserDefaults.standard.set("fotos", forKey: "quelle")
         open(PhotosLibrary(), db: "fotos")
     }
 
-    func chooseFolder() {
+    func pickFolder() -> URL? {
         let p = NSOpenPanel()
         p.canChooseDirectories = true; p.canChooseFiles = false; p.prompt = L("Open Folder")
-        guard p.runModal() == .OK, let u = p.url else { return }
+        return p.runModal() == .OK ? p.url : nil
+    }
+    func chooseFolder() {
+        guard let u = pickFolder() else { return }
         UserDefaults.standard.set(u.path, forKey: "quelle")
         open(folder: u)
+    }
+
+    /// Has this Mac already completed the first start?
+    var wasSetUp: Bool { UserDefaults.standard.bool(forKey: "setupDone") || !installed.isEmpty }
+    /// End of the first start: the scan begins at once, the model loads alongside and later only adds its vectors.
+    func begin(folder: URL?, with m: EmbeddingModel?, download: Bool = true) {
+        UserDefaults.standard.set(true, forKey: "setupDone")
+        if let m, m != activeModel, siglip == nil { activeModel = m; UserDefaults.standard.set(m.id, forKey: "modell") }
+        #if TESTBED
+        if Snapshots.onboarding != nil { open(folder: URL(fileURLWithPath: ProcessInfo.processInfo.environment["LICHTPULT_FOLDER"]!)) } else { start(folder) }
+        #else
+        start(folder)
+        #endif
+        if download, let m, installed[m.id] == nil { install(m) }
+    }
+    private func start(_ folder: URL?) {
+        UserDefaults.standard.set(folder?.path ?? "fotos", forKey: "quelle")
+        if let folder { open(folder: folder) } else { open(PhotosLibrary(), db: "fotos") }
     }
 
     private func open(folder: URL) {
@@ -199,7 +231,7 @@ final class AppModel {
         trainTask?.cancel(); decisions = [:]; preferences = [:]; taste = nil; pickRule = nil; tasteValues = [:]; forYou = []; questions = []; newSince = 0; pick = .init(); stash = [:]; undoDecisions = []; seriesOf = [:]
         thumbs.removeAllObjects()
         do {
-            // Messwerte und Vektoren gehen andere Benutzer dieses Macs nichts an.
+            // Measurements and vectors are no business of other users of this Mac.
             try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: Self.support.path)
             let st = try Store(url: Self.support.appending(path: "\(db).sqlite"))
             store = st
@@ -216,7 +248,7 @@ final class AppModel {
 
     // MARK: Scan
 
-    /// `tell`: Wer selbst auf den Knopf drückt, bekommt am Ende gesagt, was dabei herauskam.
+    /// `tell`: whoever presses the button is told the result at the end.
     func scan(tell: Bool = false) {
         guard let source, let store, !scanning, !deleting else { return }
         scanning = true; scanError = nil; recent = []
@@ -236,7 +268,7 @@ final class AppModel {
         }
     }
     func pause() { scanTask?.cancel() }
-    /// Hält einen laufenden Scan an und wartet, bis alles gespeichert ist. Gibt zurück, ob einer lief.
+    /// Stops a running scan and waits until everything is saved. Returns whether one was running.
     private func stopScan() async -> Bool {
         guard scanning, let t = scanTask else { return false }
         t.cancel(); await t.value; return true
@@ -246,7 +278,7 @@ final class AppModel {
         guard run == generation else { return }
         progress = p
         for (i, v) in batch {
-            // Im Ordner kann unter demselben Namen jetzt ein anderes Bild liegen. Die alte Markierung gilt dafür nicht.
+            // In a folder, a different photo can now have the same name. The old mark does not apply to it.
             if source?.isPhotosLibrary == false, let old = byID[i.id], !old.isSameFile(as: i) {
                 if isOut(i.id) { set([i.id: nil], undoable: false) }
                 vision.remove(i.id); clip.remove(i.id); replacedFile(i.id)
@@ -255,12 +287,12 @@ final class AppModel {
             if let f = v[.vision] { vision.set(i.id, f) }
             if let c = v[activeModel.kind] { clip.set(i.id, c) }
         }
-        // Aus jedem Stapel nur drei zeigen, sonst rauscht der Streifen unlesbar durch.
+        // Show only three from each batch, otherwise the strip is too fast to read.
         let fresh = stride(from: 0, to: batch.count, by: 14).map { batch[$0].0 }.filter { $0.state == .analyzed }.map(\.id)
         recent = Array((fresh + recent.filter { !fresh.contains($0) }).prefix(24))
         if !batch.isEmpty { items = Array(byID.values); searchable = clip.count; derive(after: 2, keepPending: true) }
     }
-    /// Auch Rückgängig und Gelerntes galten dem alten Bild. Wie in der Datenbank bleibt nur ein „Behalten“.
+    /// Undo and lessons also belonged to the old photo. As in the database, only a "keep" stays.
     private func replacedFile(_ id: String) {
         undoStack = undoStack.map { $0.filter { $0.key != id } }; undoDecisions = undoDecisions.map { $0.filter { $0.key != id } }
         before[id] = nil; stash[id] = nil; decisions[id] = nil; lessons.removeAll { $0.id == id }
@@ -268,7 +300,7 @@ final class AppModel {
     private func dropped(_ ids: [String], _ run: Int? = nil) {
         guard run == nil || run == generation else { return }
         for id in ids { byID[id] = nil; marks[id] = nil; stash[id] = nil }
-        // Rückgängig darf ein verschwundenes Bild nicht wieder eintragen.
+        // Undo must not bring back a photo that disappeared.
         let gone = Set(ids)
         undoStack = undoStack.map { $0.filter { !gone.contains($0.key) } }; undoDecisions = undoDecisions.map { $0.filter { !gone.contains($0.key) } }
         items = Array(byID.values); tally(); derive(after: 0)
@@ -278,7 +310,7 @@ final class AppModel {
         progress.done = items.count; progress.total = items.count
     }
 
-    /// Kategorien, Strecken und Zeitstrahl neu berechnen, ohne die Bilder noch einmal anzufassen.
+    /// Recalculate categories, scenes and the timeline without touching the photos again.
     private func derive(after delay: Double, keepPending: Bool = false) {
         if keepPending, deriveTask != nil { return }
         deriveTask?.cancel()
@@ -301,17 +333,17 @@ final class AppModel {
         }
     }
 
-    // MARK: Markieren
+    // MARK: Marking
 
     func isOut(_ id: String) -> Bool { marks[id] == .out }
     func verdict(_ id: String) -> Verdict { switch marks[id] { case .out: .out; case .keep: .keep; case nil: .open } }
-    /// Merkt sich, was vor dem Aussortieren galt, damit zweimal Klicken ein „Behalten“ nicht verliert.
+    /// Remembers the state before rejecting, so that clicking twice does not lose a "keep".
     @ObservationIgnored private var before: [String: Mark] = [:]
     func toggle(_ id: String) {
         if isOut(id) { set([id: before.removeValue(forKey: id)]) } else { before[id] = marks[id]; set([id: .out]) }
     }
     func putOut(_ ids: [String]) {
-        // Favoriten und ausdrücklich behaltene Bilder landen nie durch eine Sammelaktion in der Ablage.
+        // Favorites and explicitly kept photos never go to the tray through a bulk action.
         let safe = ids.filter { byID[$0]?.favorite != true && marks[$0] != .keep && marks[$0] != .out }
         set(Dictionary(uniqueKeysWithValues: safe.map { ($0, Mark.out) }))
         let skipped = ids.count - safe.count - ids.filter { marks[$0] == .out && !safe.contains($0) }.count
@@ -324,7 +356,7 @@ final class AppModel {
         learn(c)
         if undoable { undoStack.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, marks[$0]) })); undoDecisions.append(Dictionary(uniqueKeysWithValues: c.keys.map { ($0, decisions[$0]) })) }
         for (id, m) in c { marks[id] = m }
-        #if PRUEFSTAND
+        #if TESTBED
         for m in c.values { Snapshots.watch?(m) }
         #endif
         if let known { apply(known) } else { decide(c) }
@@ -337,7 +369,7 @@ final class AppModel {
     func clearTray() { release(out) }
     func release(_ ids: [String]) { set(Dictionary(uniqueKeysWithValues: ids.filter(isOut).map { ($0, Mark?.none) })) }
     func confirmSuspects() { oldSingles = []; UserDefaults.standard.set(true, forKey: "vergroessertGeprueft") }
-    /// Zeitpunkt, ab dem ein Klick aufs Bild nicht mehr markiert
+    /// From this time on, a click on the photo no longer marks it
     private func loadSuspects(_ st: Store) {
         let d = UserDefaults.standard; guard !d.bool(forKey: "vergroessertGeprueft") else { return }
         if d.object(forKey: "klickOeffnetSeit") == nil { d.set(Date(), forKey: "klickOeffnetSeit") }
@@ -350,10 +382,10 @@ final class AppModel {
     }
     func bytes(_ ids: [String]) -> Int64 { ids.reduce(0) { $0 + (byID[$1]?.bytes ?? 0) } }
 
-    // MARK: Strecken
+    // MARK: Scenes
 
     private func chosen(_ g: PhotoGroup) -> [String] { g.ids.filter { marks[$0] == .keep || (byID[$0]?.favorite == true && !isOut($0)) } }
-    /// Was aus einer Gruppe bleibt: alles ausdrücklich Behaltene samt Favoriten. Solange nichts gewählt ist, das beste noch offene Bild.
+    /// What stays from a group: everything explicitly kept, plus favorites. While nothing is chosen, the best undecided photo.
     func keepers(_ g: PhotoGroup) -> Set<String> {
         let c = chosen(g)
         if !c.isEmpty { return Set(c) }
@@ -362,7 +394,7 @@ final class AppModel {
         return Set(open.max { pick.quality($0) < pick.quality($1) }.map { [$0.id] } ?? [])
     }
     func surplus(_ g: PhotoGroup) -> [String] { let k = keepers(g); return g.ids.filter { !k.contains($0) } }
-    /// Beliebig viele Bilder einer Gruppe behalten. Der Vorschlag bleibt dabei erhalten, bis man ihn selbst abwählt.
+    /// Keep any number of photos of a group. The suggestion stays until the user removes it.
     func toggleKeep(_ id: String, in g: PhotoGroup) {
         let now = keepers(g)
         if now.contains(id) {
@@ -374,37 +406,37 @@ final class AppModel {
             set(c)
         }
     }
-    #if PRUEFSTAND
+    #if TESTBED
     func suspectsUntil(_ d: Date) { oldSingles = (try? store?.singleOuts(before: d)) ?? [] }
-    func fakeBurst(_ ids: [String]?) { for i in items where ids?.contains(i.id) ?? (i.burst == "prüfstand") { var x = i; x.burst = ids == nil ? nil : "prüfstand"; byID[i.id] = x }; items = Array(byID.values) }
+    func fakeBurst(_ ids: [String]?) { for i in items where ids?.contains(i.id) ?? (i.burst == "testbed") { var x = i; x.burst = ids == nil ? nil : "testbed"; byID[i.id] = x }; items = Array(byID.values) }
     func swap(source s: any PhotoSource) { source = s }
     var sourceNow: (any PhotoSource)? { source }
     func set(release id: String, in g: PhotoGroup) { if canRelease(id, in: g) { toggleKeep(id, in: g) } }
     #endif
-    /// Ausdrücklich behalten, im Unterschied zum bloßen Vorschlag
+    /// Explicitly kept, in contrast to a mere suggestion
     func chosenIn(_ g: PhotoGroup, _ id: String) -> Bool { chosen(g).contains(id) }
     func keepIn(_ g: PhotoGroup, _ id: String) {
-        // Einen Vorschlag oder die letzte Wahl ändert der Klick direkt, sonst gelten die Regeln der Gruppe.
+        // A click changes a suggestion or the last choice directly, otherwise the rules of the group apply.
         if keepers(g).contains(id), !canRelease(id, in: g) { keep(id) } else { toggleKeep(id, in: g) }
     }
     func canRelease(_ id: String, in g: PhotoGroup) -> Bool { marks[id] == .keep && keepers(g).count > 1 }
 
-    // MARK: Löschen (einziger Aufrufer ist der Bestätigungsdialog)
+    // MARK: Deleting (the only caller is the confirmation dialog)
 
     struct Burst: Identifiable { let id: String; let ids: [String] }
-    /// Serienaufnahmen, die nur zum Teil in der Ablage liegen
+    /// Bursts that are only partly in the tray
     var heldBursts: [Burst] {
         let keys = Set(heldBack.compactMap { byID[$0]?.burst }); guard !keys.isEmpty else { return [] }
         return Dictionary(grouping: items.filter { $0.burst.map(keys.contains) ?? false }, by: { $0.burst! })
             .map { k, v in Burst(id: k, ids: v.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }.map(\.id)) }
             .sorted { (byID[$0.ids[0]]?.created ?? .distantPast) > (byID[$1.ids[0]]?.created ?? .distantPast) }
     }
-    /// Stand der Serien aus der Mediathek, für die Bilder in der Ablage liegen
+    /// State of the library bursts that have photos in the tray
     var burstStates: [String: BurstState] = [:]
     var burstPlan: BurstPlan { BurstPlan(out, burst: { byID[$0]?.burst }, states: burstStates, partly: PhotosLibrary.partlyWorks != false) }
-    /// Bilder in der Ablage, mit denen auch behaltene Bilder derselben Serie verschwinden könnten
+    /// Photos in the tray whose deletion could also remove kept photos of the same burst
     var heldBack: [String] { let b = burstPlan.blocked; return b.isEmpty ? [] : out.filter(b.contains) }
-    /// Ändert sich, sobald andere Serien in der Ablage liegen
+    /// Changes as soon as other bursts are in the tray
     var burstKeys: Set<String> { Set(out.compactMap { byID[$0]?.burst }) }
     func refreshBursts() async {
         guard let source, source.isPhotosLibrary else { return }
@@ -428,9 +460,9 @@ final class AppModel {
     func deleteConfirmed(_ ids: [String]) async {
         guard let source, let store, !ids.isEmpty, !deleting else { return }
         deleting = true
-        // Ein laufender Scan könnte gelöschte Bilder wieder eintragen. Erst anhalten, danach fortsetzen.
+        // A running scan could add deleted photos again. Stop it first, continue afterwards.
         let resume = await stopScan()
-        // Während des Anhaltens kann ein Bild ersetzt worden sein. Dann gilt die Bestätigung nicht mehr.
+        // A photo can be replaced while the scan stops. Then the confirmation is no longer valid.
         guard ids.allSatisfy(isOut), source.replaced(among: ids.compactMap { byID[$0] }).isEmpty else {
             notice = L("Nothing was deleted because some files changed. Please look through the tray again.")
             deleting = false; confirming = false; scan(); return
@@ -446,27 +478,27 @@ final class AppModel {
             if !done.lost.isEmpty { notice = L("Careful: macOS also deleted \(done.lost.count) photos that you wanted to keep. Restore them in the Photos app under “Recently Deleted”.") }
         } catch {
             let e = error as NSError
-            // Im Systemdialog „Nicht erlauben“ gewählt: kein Fehler, alles bleibt in der Ablage.
+            // The user chose "Don't Allow" in the system dialog: not an error, everything stays in the tray.
             notice = e.domain == PHPhotosErrorDomain && e.code == PHPhotosError.userCancelled.rawValue ? L("Nothing was deleted.") : L("Could not delete: \(error.localizedDescription)")
         }
         deleting = false; confirming = false
         if resume { scan() }
     }
 
-    // MARK: Persönliches Modell
+    // MARK: Personal model
 
     private var inGroups: Bool { section == .series || section == .duplicates }
 
-    /// Was zählt als Entscheidung? Überzählige aus Strecken nicht: Sie waren doppelt, nicht unerwünscht.
+    /// What counts as a decision? Not the surplus photos of a scene: they were redundant, not unwanted.
     private func decide(_ c: [String: Mark?]) {
         var new: [String: Decision?] = [:]
-        // Wer viele Bilder auf einmal ablegt, hat nicht jedes einzeln beurteilt.
+        // Whoever rejects many photos at once did not judge each of them.
         let bulk = min(1, max(0.1, 30 / Float(c.count))) * (section == .forYou && c.count > 1 ? 0.3 : 1)
         for (id, m) in c {
             guard let m else { if let d = decisions[id] { stash[id] = d; new[id] = Decision?.none }; continue }
             guard learning, let i = byID[id], i.kind == .photo else { continue }
             if m == .out, inGroups { if decisions[id] != nil { new[id] = Decision?.none }; continue }
-            if section == .tray, m == .out { if let d = stash[id] { new[id] = d }; continue }   // nur zurückgeholt
+            if section == .tray, m == .out { if let d = stash[id] { new[id] = d }; continue }   // only put back
             new[id] = Decision(item: i, vector: clip.vector(id) ?? [], keep: m == .keep, weight: inGroups ? 0.5 : bulk)
         }
         apply(new)
@@ -479,7 +511,7 @@ final class AppModel {
         retrain(after: 1)
     }
 
-    /// Eine Strecke lehrt etwas, sobald alles außer den behaltenen Bildern in der Ablage liegt.
+    /// A scene teaches something as soon as everything except the kept photos is in the tray.
     private func preferFrom(_ ids: some Sequence<String>) {
         let touched = Set(ids.compactMap { seriesOf[$0] }).filter(series.indices.contains)
         guard !touched.isEmpty else { return }
@@ -499,7 +531,7 @@ final class AppModel {
         retrain(after: 1)
     }
 
-    /// Einmalig: Markierungen aus früheren Versionen übernehmen.
+    /// Once: take over marks from earlier versions.
     private func adoptOldMarks() {
         guard learning, let store, !store.adopted else { return }
         let grouped = Set((series + duplicates).flatMap(\.ids)); var new: [String: Decision?] = [:]
@@ -507,7 +539,7 @@ final class AppModel {
             guard let i = byID[id], i.kind == .photo, m == .keep || !grouped.contains(id) else { continue }
             new[id] = Decision(item: i, vector: clip.vector(id) ?? [], keep: m == .keep, weight: 0.5)
         }
-        for l in lessons where byID[l.id] == nil && decisions[l.id] == nil {   // schon gelöscht, nur der Vektor ist noch da
+        for l in lessons where byID[l.id] == nil && decisions[l.id] == nil {   // already deleted, only the vector is left
             new[l.id] = Decision(item: Item(id: l.id, name: "", created: nil, modified: nil, width: 0, height: 0), vector: l.vector, keep: l.keep, weight: 0.5)
         }
         store.adopted = true; apply(new)
@@ -535,13 +567,13 @@ final class AppModel {
             if !inGroups { usePickRule() }
         }
     }
-    /// Nicht mitten in der Durchsicht: Der Vorschlag soll nicht unter dem Mauszeiger wechseln.
+    /// Not during a review: the suggestion must not change under the pointer.
     func usePickRule() {
         let p = pickRule?.isBetter == true ? pickRule! : PickRule()
         if p != pick { pick = p; derive(after: 0) }
     }
 
-    /// Was hier nie steht: Favoriten, schon Entschiedenes, mögliche Nachweise und alles aus den letzten 30 Tagen.
+    /// What never appears here: favorites, decided photos, possible proof and everything from the last 30 days.
     private func eligible(_ i: Item, _ newest: Date) -> Bool {
         i.kind == .photo && i.state == .analyzed && !i.favorite && marks[i.id] == nil && decisions[i.id] == nil && !purpose.held.contains(i.id) && (i.created ?? .distantFuture) < newest
     }
@@ -551,7 +583,7 @@ final class AppModel {
         let limit = Float(forYouLimit)
         forYou = pool.filter { (tasteValues[$0.id] ?? 0) >= limit && (forYouFaces || ($0.metrics?.faces ?? 1) == 0) }
             .sorted { (tasteValues[$0.id]!, $0.id) > (tasteValues[$1.id]!, $1.id) }.prefix(500).map(\.id)
-        // Fragen: Am meisten lehrt, wo das Modell schwankt. Vorher eine Mischung aus Zweckfotos und beliebigen Bildern.
+        // Questions: the model learns most where it is unsure. Before that, a mix of reminder photos and random photos.
         var ranked: [Item]
         if tasteValues.isEmpty {
             let mixed = pool.shuffled(), a = mixed.filter { purpose.motif[$0.id] != nil }.prefix(150), b = mixed.filter { purpose.motif[$0.id] == nil }.prefix(300)
@@ -570,20 +602,20 @@ final class AppModel {
         decisions.values.reduce(into: (out: 0, keep: 0)) { s, d in if !d.vector.isEmpty { if d.keep { s.keep += d.weight } else { s.out += d.weight } } }
     }
     func vector(_ id: String) -> [Float]? { clip.vector(id) }
-    /// Beispiele für die Erklärung: klar weg, klar behalten und unsicher im Wechsel
+    /// Examples for the explanation: clearly out, clearly kept and unsure in turn
     func tasteExamples() -> [String] {
         let newest = Date().addingTimeInterval(-30 * 86400)
         let keep = items.filter { tasteValues[$0.id] != nil && eligible($0, newest) }.sorted { (tasteValues[$0.id]!, $0.id) < (tasteValues[$1.id]!, $1.id) }.prefix(4).map(\.id)
         let all = (0..<4).flatMap { n in [forYou.dropFirst(n).first, keep.dropFirst(n).first, questions.dropFirst(n).first].compactMap { $0 } }
         var seen = Set<String>(); return all.filter { seen.insert($0).inserted }
     }
-    /// Entschiedene Bilder, die es noch gibt, nach Ähnlichkeit des Motivs
+    /// Decided photos that still exist, sorted by similarity of the subject
     func nearestDecided(_ id: String) -> [(id: String, keep: Bool)] {
         decisions.values.compactMap { d in byID[d.item.id] == nil || d.item.id == id ? nil : clip.similarity(id, d.item.id).map { (d.item.id, d.keep, $0) } }
             .sorted { $0.2 > $1.2 }.prefix(5).map { ($0.0, $0.1) }
     }
     var explaining = false
-    /// Motive, bei denen deine Vorlieben am deutlichsten sind
+    /// Subjects for which the preferences are clearest
     var tasteMotifs: (out: [String], keep: [String]) {
         var sum: [String: (Float, Int)] = [:]
         for (id, m) in purpose.motif { if let v = tasteValues[id] { sum[m, default: (0, 0)].0 += v; sum[m]!.1 += 1 } }
@@ -591,9 +623,9 @@ final class AppModel {
         return (r.prefix(3).filter { $0.1 > 0.6 }.compactMap { Motif.named($0.0)?.title }, r.suffix(3).reversed().filter { $0.1 < 0.4 }.compactMap { Motif.named($0.0)?.title })
     }
 
-    // MARK: Zweckfotos
+    // MARK: Reminder photos
 
-    /// Ordnet neu zu, ohne Bilder noch einmal anzufassen. Was du gerade bearbeitest, bleibt dabei an seinem Platz.
+    /// Sorts again without touching the photos. What the user is working on stays in place.
     func refreshPurpose(after delay: Double = 0) {
         guard let texts = purposeTexts else { return }
         purposeTask?.cancel()
@@ -608,7 +640,7 @@ final class AppModel {
             purpose = r; purposeReady = true; purposeSeen = section == .purpose
         }
     }
-    /// Erst beim erneuten Öffnen der Seite verschwinden die behaltenen Bilder.
+    /// Kept photos disappear only when the page is opened again.
     @ObservationIgnored private var purposeSeen = false
     func leavePurpose() { purposeSeen = false }
 
@@ -621,7 +653,7 @@ final class AppModel {
         } catch { modelError = error.localizedDescription }
     }
 
-    /// Gelernt wird nur aus Bildern, die als Zweckfoto oder unter „Mehr davon“ zu sehen waren.
+    /// Lessons come only from photos that were visible as reminder photos or under "More like this".
     private func learn(_ c: [String: Mark?]) {
         let known = Set(lessons.map(\.id)), similar = section == .alike ? Set(alike.ids) : []
         var new: [Lesson] = [], gone: [String] = []
@@ -652,7 +684,7 @@ final class AppModel {
     }
     private func fillAlike() {
         let limit = Float(0.90 - 0.20 * alikeReach), faces = alike.faces, seed = Set(alike.seed)
-        // Für Motive mit Nachweisfrist fehlt alles Jüngere, auch wenn es nur ungefähr passt.
+        // For subjects with a waiting time, everything newer is left out, even if it matches only roughly.
         let months = alike.seed.compactMap { purpose.motif[$0].flatMap(Motif.named)?.holdMonths }.max() ?? 0
         let newest = Calendar.current.date(byAdding: .month, value: -months, to: Date())!
         alike.ids = clip.nearest(to: alike.center, limit: 600).filter { hit in
@@ -662,10 +694,10 @@ final class AppModel {
         }.map(\.id)
     }
 
-    // MARK: Vektorsuche
+    // MARK: Vector search
 
     func similar(to id: String, limit: Int = 12) -> [String] {
-        // SigLIP vergleicht das Motiv; der Vision-Vektor hält auch zwei verwackelte Bilder für verwandt.
+        // SigLIP compares the subject; the Vision vector also sees two blurred photos as related.
         if let v = clip.vector(id) { return clip.nearest(to: v, limit: limit, excluding: id).filter { $0.score > 0.72 }.map(\.id) }
         guard let v = vision.vector(id) else { return [] }
         return vision.nearest(to: v, limit: limit, excluding: id).filter { $0.score > 0.65 }.map(\.id)
@@ -682,7 +714,7 @@ final class AppModel {
         }.value
     }
 
-    // MARK: Modell
+    // MARK: Model
 
     @ObservationIgnored private var databaseURL: URL?
     var visionCount: Int { vectorCounts[.vision] ?? 0 }
@@ -710,7 +742,7 @@ final class AppModel {
         } catch { modelError = error.localizedDescription }
     }
 
-    /// Wechselt das Modell. Die Vektoren des bisherigen bleiben in der Datenbank liegen.
+    /// Changes the model. The vectors of the previous one stay in the database.
     func use(_ m: EmbeddingModel) async {
         guard !switching, !deleting else { return }
         switching = true; defer { switching = false; refreshModelFacts() }
@@ -731,7 +763,7 @@ final class AppModel {
         installTask = Task {
             defer { installing = nil; modelProgress = nil; installTask = nil; refreshModelFacts() }
             do {
-                let ready = try await SigLIP.prepare(m, beside: Self.folder(m)) { p in Task { @MainActor [weak self] in if self?.installing == m.id { self?.modelProgress = p } } }
+                let ready = try await SigLIP.prepare(m, beside: Self.folder(m)) { [weak self] p in Task { @MainActor in if self?.installing == m.id { self?.modelProgress = p } } }
                 if activeModel == m { _ = await stopScan(); siglip = nil }
                 do { try SigLIP.activate(ready, at: Self.folder(m)) } catch { try? FileManager.default.removeItem(at: ready); throw error }
                 notice = L("\(m.title) is ready")
@@ -744,7 +776,7 @@ final class AppModel {
     }
     func cancelInstall() { installTask?.cancel() }
 
-    /// Entfernt nur die Modelldateien. Vektoren und Auswertungen bleiben.
+    /// Removes only the model files. Vectors and results stay.
     func removeModel(_ m: EmbeddingModel) async {
         guard installing == nil, !switching else { return }
         switching = true; defer { switching = false; refreshModelFacts() }
@@ -757,9 +789,9 @@ final class AppModel {
         if resume { scan() }
     }
 
-    // MARK: Bilder
+    // MARK: Images
 
-    /// Ändert sich, sobald unter derselben Kennung ein anderes Bild liegt. Sonst entschiede man nach der alten Vorschau über die neue Datei.
+    /// Changes as soon as a different photo has the same identifier. Otherwise the user would judge the new file by the old preview.
     func version(_ id: String) -> String { "\(id)#\(byID[id]?.modified?.timeIntervalSinceReferenceDate ?? 0)#\(byID[id]?.bytes ?? 0)" }
     func cached(_ id: String, _ edge: Int) -> NSImage? { thumbs.object(forKey: "\(version(id))#\(edge)" as NSString) }
     func thumbnail(_ id: String, _ edge: Int) async -> NSImage? {
@@ -785,7 +817,7 @@ final class AppModel {
 }
 
 private extension Task where Failure == Never {
-    /// Reicht einen Abbruch an die losgelöste Aufgabe weiter, damit beim Blättern keine Downloads auflaufen.
+    /// Passes a cancellation on to the detached task, so that downloads do not pile up while paging.
     func valueOnCancel() async -> Success { await withTaskCancellationHandler { await value } onCancel: { cancel() } }
 }
 private extension Task where Success == Void, Failure == Error {

@@ -1,31 +1,31 @@
 import Accelerate
 import Foundation
 
-/// Eine Entscheidung von dir. `weight` ist kleiner, wenn sie nur einen Vorschlag der App bestätigt.
+/// A decision by the user. `weight` is smaller if it only confirms a suggestion of the app.
 public struct Decision: Sendable {
     public var item: Item, vector: [Float], keep: Bool, weight: Float
-    /// Favoriten: helfen beim Lernen, zählen aber weder zur Mindestmenge noch zur Prüfung.
+    /// Favorites: help with learning but count neither for the minimum nor for the test.
     public var implied: Bool
     public init(item: Item, vector: [Float], keep: Bool, weight: Float = 1, implied: Bool = false) { self.item = item; self.vector = vector; self.keep = keep; self.weight = weight; self.implied = implied }
 }
 
-/// Ein kleines persönliches Modell über den Bildvektoren: Wie wahrscheinlich legst du dieses Bild weg?
-/// Das Bildmodell selbst bleibt unverändert, gelernt werden nur die Gewichte einer logistischen Regression.
+/// A small personal model on top of the image vectors: how likely does the user remove this photo?
+/// The image model itself stays unchanged, only the weights of a logistic regression are learned.
 public struct Taste: Sendable {
-    /// Unter diesen Mengen wäre jede Aussage Zufall.
+    /// Below these numbers, every statement would be chance.
     public static let minimumOut = 25, minimumKeep = 25
-    /// Trefferquote beim Raten ist 0,5. Darunter zeigt die App keine Vorschläge.
+    /// The hit rate for guessing is 0.5. Below this value the app shows no suggestions.
     public static let minimumQuality = 0.70
 
     let weights: [Float], bias: Float, mean: [Float]
     public let out: Int, keep: Int
-    /// An zurückgehaltenen Tagen geprüft: Wie oft steht von zwei Bildern das richtige oben?
+    /// Tested on held-out days: how often is the right one of two photos on top?
     public let quality: Double
     public var isUseful: Bool { quality >= Self.minimumQuality }
-    /// Deine Entscheidungen, bewertet von einem Modell, das den jeweiligen Tag nicht kannte
+    /// The user's decisions, rated by a model that did not know the day in question
     public struct Tested: Sendable, Equatable { public let value: Float, keep: Bool }
     public let tested: [Tested]
-    /// Was den Wert eines Bildes bestimmt: positiv spricht für „weg“. Die Summe ergibt genau den Wert vor der Umrechnung in Prozent.
+    /// What determines the value of a photo: positive speaks for "remove". The sum is exactly the value before the conversion to percent.
     public struct Reason: Sendable { public let name: String, push: Float }
     public func reasons(_ i: Item, _ v: [Float]) -> [Reason] {
         guard v.count == mean.count else { return [] }
@@ -34,17 +34,17 @@ public struct Taste: Sendable {
                 Reason(name: L("Faces"), push: p[2] + p[3]), Reason(name: L("Brightness"), push: p[4]), Reason(name: L("Contrast"), push: p[5]), Reason(name: L("Base value"), push: bias)]
     }
 
-    /// Bewusst ohne Apples Gebrauchsfoto-Merkmal und ohne Datum: Beides würde Entscheidungen einer Sitzung auswendig lernen lassen.
+    /// Deliberately without Apple's utility flag and without the date: both would let the model memorize the decisions of one session.
     static func traits(_ i: Item) -> [Float] {
         guard let m = i.metrics else { return [0, 0, 0, 0, 0, 0] }
         return [(Judge.blurScore(m) - 0.4) * 2, m.aesthetic, m.faces > 0 ? 0.5 : -0.5, m.faceQuality - 0.3, (m.mean - 0.45) * 2, (m.std - 0.2) * 3]
     }
     private static func row(_ v: ArraySlice<Float>, _ i: Item, _ mean: [Float]) -> [Float] {
-        // Zentriert und gestreckt, damit die 768 Werte ähnlich groß sind wie die Messwerte.
+        // Centered and scaled, so that the 768 values are about as large as the measurements.
         zip(v, mean).map { ($0 - $1) * 5 } + traits(i).map { $0 * 0.5 }
     }
 
-    /// `background`: unmarkierte Bilder als schwache Gegenbeispiele, damit nicht alles nach „weg“ aussieht, wenn fast nur abgelegt wird.
+    /// `background`: unmarked photos as weak counterexamples, so that not everything looks like "remove" if almost nothing was kept.
     public static func train(_ all: [Decision], background: [(Item, [Float])]) -> Taste? {
         let d = all.filter { !$0.vector.isEmpty }
         guard let dim = d.first?.vector.count, d.allSatisfy({ $0.vector.count == dim }) else { return nil }
@@ -64,7 +64,7 @@ public struct Taste: Sendable {
             if !rest.isEmpty { for r in rest { x += r; y.append(0); w.append(sb / Float(rest.count) / (sk + sb)) } }
             return logistic(x, y, w, columns: dim + 6, ridge: 1.5 / Float(use.count).squareRoot())
         }
-        // Ganze Tage zurückhalten: Bilder einer Strecke auf beiden Seiten würden die Prüfung schönen.
+        // Hold out complete days: photos of one scene on both sides would flatter the test.
         let day = d.map { Int(($0.item.created ?? .distantPast).timeIntervalSince1970 / 86400) }
         let days = Array(Set(day)).sorted(), folds = min(5, days.count)
         var score = [Float?](repeating: nil, count: d.count)
@@ -83,7 +83,7 @@ public struct Taste: Sendable {
                      tested: checked.map { Tested(value: 1 / (1 + exp(-score[$0]!)), keep: d[$0].keep) })
     }
 
-    /// 0 = bleibt bestimmt, 1 = kommt bestimmt weg
+    /// 0 = certainly stays, 1 = certainly goes
     public func value(_ i: Item, _ v: [Float]) -> Float {
         guard v.count == mean.count else { return 0.5 }
         return 1 / (1 + exp(-(Self.dot(weights, Self.row(v[...], i, mean)) + bias)))
@@ -91,7 +91,7 @@ public struct Taste: Sendable {
     public func values(_ items: [Item], _ index: VectorIndex) -> [String: Float] {
         var out: [String: Float] = [:]; guard index.dim == mean.count else { return out }
         out.reserveCapacity(items.count)
-        // Rechnet den Vektorteil direkt im Speicher des Index, ohne jede Zeile zu kopieren.
+        // Calculates the vector part directly in the memory of the index, without copying each row.
         let shift = Self.dot(Array(weights.prefix(index.dim)), mean) * 5
         index.data.withUnsafeBufferPointer { p in
             for i in items { if let r = index.row[i.id] {
@@ -105,11 +105,11 @@ public struct Taste: Sendable {
 
     static func dot(_ a: [Float], _ b: [Float]) -> Float { var r: Float = 0; vDSP_dotpr(a, 1, b, 1, &r, vDSP_Length(min(a.count, b.count))); return r }
 
-    /// Gewichtete logistische Regression mit Nesterov-Schritten.
+    /// Weighted logistic regression with Nesterov steps.
     static func logistic(_ x: [Float], _ y: [Float], _ w: [Float], columns c: Int, ridge: Float, prior: [Float]? = nil, intercept: Bool = true) -> (w: [Float], b: Float) {
         let n = y.count, total = w.reduce(0, +); guard n > 0, total > 0 else { return (prior ?? .init(repeating: 0, count: c), 0) }
         var xt = [Float](repeating: 0, count: n * c); vDSP_mtrans(x, 1, &xt, 1, vDSP_Length(c), vDSP_Length(n))
-        // Obergrenze der Krümmung: mittlere quadrierte Zeilenlänge / 4
+        // Upper limit of the curvature: mean squared row length / 4
         var energy: Float = 0
         for r in 0..<n { var s: Float = 0; x.withUnsafeBufferPointer { vDSP_svesq($0.baseAddress! + r * c, 1, &s, vDSP_Length(c)) }; energy += s * w[r] / total }
         let step = 1 / (energy / 4 + 0.25 + ridge), p0 = prior ?? [Float](repeating: 0, count: c)
@@ -127,7 +127,7 @@ public struct Taste: Sendable {
         return (a, b)
     }
 
-    /// Wahrscheinlichkeit, dass ein „weg“ höher steht als ein „bleibt“
+    /// Probability that a "remove" ranks higher than a "keep"
     static func auc(_ s: [Float], _ positive: [Bool]) -> Double {
         let p = positive.count { $0 }, n = s.count - p; guard p > 0, n > 0 else { return 0 }
         let order = s.indices.sorted { s[$0] < s[$1] }; var sum = 0.0, i = 0
@@ -140,23 +140,23 @@ public struct Taste: Sendable {
     }
 }
 
-/// Aus einer Strecke: dieses Bild blieb, jenes kam weg.
+/// From a scene: this photo stayed, that one went.
 public struct Preference: Sendable, Codable, Equatable {
     public var win: Item, lose: Item
-    /// Hast du den Vorschlag selbst geändert (1) oder nur bestätigt (0,25)?
+    /// Did the user change the suggestion (1) or only confirm it (0.25)?
     public var weight: Float
     public var group: String
     public init(win: Item, lose: Item, weight: Float, group: String) { self.win = win; self.lose = lose; self.weight = weight; self.group = group }
 }
 
-/// Welches Bild einer Strecke du bevorzugst. Ausgangspunkt ist die feste Bewertung, davon lernt es Abweichungen.
+/// Which photo of a scene the user prefers. The fixed rating is the starting point, the model learns deviations from it.
 public struct PickRule: Sendable, Equatable {
     public static let minimumGroups = 15
     public static let names = [L("sharper"), L("better appeal"), L("better faces"), L("higher resolution"), L("brighter"), L("more contrast")]
     static let standard: [Float] = [2, 0.6, 0.8, 0.08, 0, 0]
     var w = standard
     public var groups = 0
-    /// Anteil richtig vorhergesagter Paare auf zurückgehaltenen Strecken, gelernt und mit der festen Bewertung
+    /// Share of correctly predicted pairs on held-out scenes, learned and with the fixed rating
     public var quality = 0.0, before = 0.0
     public init() {}
 
@@ -170,20 +170,20 @@ public struct PickRule: Sendable, Equatable {
         if m.p99 < 0.15 || m.p01 > 0.9 { q -= 3 }
         return i.favorite ? q + 10 : q
     }
-    /// Was dir mehr oder weniger wichtig ist als der festen Bewertung
+    /// What matters more or less to the user than to the fixed rating
     public var changes: (more: [String], less: [String]) {
         let d = zip(w, Self.standard).map { $0 - $1 }, top = Self.names.indices.sorted { abs(d[$0]) > abs(d[$1]) }.prefix(3).filter { abs(d[$0]) > 0.15 }
         return (top.filter { d[$0] > 0 }.map { Self.names[$0] }, top.filter { d[$0] < 0 }.map { Self.names[$0] })
     }
 
     public static func train(_ pairs: [Preference]) -> PickRule? {
-        // Favoriten bleiben ohnehin, daraus lässt sich nichts über Bildqualität lernen.
+        // Favorites stay anyway, so they teach nothing about photo quality.
         let p = pairs.filter { !$0.win.favorite && $0.win.metrics != nil && $0.lose.metrics != nil }
         let groups = Array(Set(p.map(\.group))).sorted(); guard groups.count >= minimumGroups else { return nil }
         let size = Dictionary(grouping: p, by: \.group).mapValues { Float($0.count) }
         let x = p.map { a in zip(traits(a.win), traits(a.lose)).map { $0 - $1 } }, w = p.map { $0.weight / size[$0.group]! }
         func fit(_ use: [Int]) -> [Float] {
-            // Jedes Paar auch gespiegelt, damit die Regression keine Richtung bevorzugt.
+            // Each pair also mirrored, so that the regression prefers no direction.
             Taste.logistic(use.flatMap { x[$0] } + use.flatMap { x[$0].map { -$0 } }, use.map { _ in 1 } + use.map { _ in 0 }, use.map { w[$0] } + use.map { w[$0] },
                            columns: names.count, ridge: 0.6 / Float(groups.count), prior: standard, intercept: false).w
         }
@@ -196,6 +196,6 @@ public struct PickRule: Sendable, Equatable {
         var r = PickRule(); r.w = fit(Array(p.indices)); r.groups = groups.count; r.quality = Double(right / total); r.before = Double(old / total)
         return r
     }
-    /// Nur wenn sie auf unbekannten Strecken besser trifft als die feste Bewertung, ersetzt sie diese.
+    /// It replaces the fixed rating only if it is better on unknown scenes.
     public var isBetter: Bool { quality >= 0.55 && quality > before + 0.05 }
 }

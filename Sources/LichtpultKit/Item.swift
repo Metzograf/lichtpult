@@ -1,19 +1,19 @@
 import Foundation
 
-/// Messwerte eines Bildes. Alle Helligkeiten liegen zwischen 0 und 1.
+/// Measurements of a photo. All brightness values are between 0 and 1.
 public struct Metrics: Codable, Hashable, Sendable {
-    public var blur: Float = 0          // 0 gestochen scharf … 1 völlig verwischt
-    public var motion: Float = 0        // Unterschied zwischen schärfster und unschärfster Richtung
+    public var blur: Float = 0          // 0 perfectly sharp … 1 completely blurred
+    public var motion: Float = 0        // Difference between the sharpest and the least sharp direction
     public var mean: Float = 0
     public var std: Float = 0
     public var p01: Float = 0
     public var p99: Float = 0
     public var aesthetic: Float = 0     // -1 … 1 (Apple Vision)
-    public var utility: Bool = false    // Beleg, Dokument, Notizfoto
-    public var smudge: Float = 0        // Wahrscheinlichkeit für verschmierte Linse
+    public var utility: Bool = false    // receipt, document, note
+    public var smudge: Float = 0        // probability of a smudged lens
     public var faces: Int = 0
     public var faceQuality: Float = 0
-    public var analyzedPixels: Int = 0  // lange Kante der ausgewerteten Vorschau
+    public var analyzedPixels: Int = 0  // long edge of the analyzed preview
     public init() {}
 }
 
@@ -36,13 +36,13 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
     public var state: State = .pending
     public var metrics: Metrics?
 
-    /// Lokal liegt keine oder nur eine winzige Vorschau, Schärfe ist so nicht zu beurteilen.
+    /// There is no preview or only a tiny one on this Mac, which is not enough to judge sharpness.
     public var needsBetterPreview: Bool {
         state == .cloudOnly || (state == .analyzed && (metrics?.analyzedPixels ?? 0) < 300 && max(width, height) >= 300)
     }
 
-    /// Im Ordner ist der Pfad die Kennung. Ob dort noch dieselbe Datei liegt, zeigen erst Datum und Größe zusammen:
-    /// Umbenennen und Entpacken lassen das Datum oft stehen.
+    /// In a folder, the path is the identifier. Only date and size together show whether it is still the same file:
+    /// renaming and unpacking often keep the date.
     public func isSameFile(as o: Item) -> Bool { modified == o.modified && bytes == o.bytes }
 
     public init(id: String, name: String, created: Date?, modified: Date?, width: Int, height: Int,
@@ -57,18 +57,18 @@ public struct Item: Codable, Identifiable, Hashable, Sendable {
 public enum Finding: String, CaseIterable, Codable, Sendable, Identifiable {
     case blurred, black, white, blank, smudged, screenshot, document, bigVideo
     public var id: String { rawValue }
-    /// Misslungene Aufnahmen; alles andere ist nur ein Platzfresser.
+    /// Failed shots; everything else only takes up space.
     public var isDefect: Bool { [.blurred, .black, .white, .blank, .smudged].contains(self) }
 }
 
-/// Wendet Schwellwerte auf Messwerte an. Läuft ohne neuen Scan, deshalb ist die Strenge live verstellbar.
+/// Applies limits to measurements. Needs no new scan, so the strictness can change live.
 public struct Judge: Sendable {
-    /// 0 = nur eindeutige Fälle, 1 = auch Grenzfälle
+    /// 0 = only clear cases, 1 = also borderline cases
     public var strictness: Double
     public var bigVideoBytes: Int64 = 100_000_000
     public init(strictness: Double = 0.5, bigVideoBytes: Int64 = 100_000_000) { self.strictness = strictness; self.bigVideoBytes = bigVideoBytes }
 
-    /// Aufschlag je Bild aus dem Bildmodell, siehe `BlurHint`
+    /// Addition per photo from the image model, see `BlurHint`
     public var hints: [String: Float] = [:]
     public var blurLimit: Float { Float(0.72 - 0.20 * strictness) }
 
@@ -79,23 +79,23 @@ public struct Judge: Sendable {
         if m.p99 < 0.15 { return .black }
         if m.p01 > 0.90 { return .white }
         if m.std < 0.03 { return .blank }
-        // Aus einer Minivorschau lässt sich Schärfe nicht seriös beurteilen.
+        // A tiny preview is not enough to judge sharpness.
         if m.analyzedPixels >= 300, score(item) > blurLimit { return .blurred }
         if m.utility { return .document }
         if m.smudge > 0.9, m.blur > 0.3, m.aesthetic < 0.3 { return .smudged }
         return nil
     }
 
-    /// Wie unscharf das Bild insgesamt gilt: Messung, Indizien und Bildmodell.
+    /// How blurred the photo is overall: measurement, signals and image model.
     public func score(_ i: Item) -> Float { i.metrics.map { Self.blurScore($0) + (hints[i.id] ?? 0) } ?? 0 }
 
-    /// Messung plus zwei Indizien: Apples Ästhetikmodell straft Verwackeltes stark ab, und Bewegung
-    /// verwischt nur in eine Richtung. Allein reicht keines davon.
+    /// Measurement plus two signals: Apple's aesthetics model rates shaky photos very low, and motion
+    /// blurs in one direction only. Neither is enough alone.
     public static func blurScore(_ m: Metrics) -> Float {
         m.blur + 0.25 * max(0, -m.aesthetic) + 0.25 * max(0, m.motion - 0.15)
     }
 
-    /// Je höher, desto eher ist es das Bild, das man behält.
+    /// The higher, the more likely this is the photo to keep.
     public static func quality(_ i: Item) -> Double {
         guard let m = i.metrics else { return i.favorite ? 10 : -1 }
         var q = Double(1 - m.blur) * 2 + Double(m.aesthetic) * 0.6

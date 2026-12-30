@@ -1,6 +1,6 @@
 import Foundation
 
-/// Ein Bild-Text-Modell, das Lichtpult laden kann. Jede Datei ist auf Version und Prüfsumme festgenagelt.
+/// An image and text model that Lichtpult can download. Each file is pinned to a revision and a checksum.
 public struct EmbeddingModel: Sendable, Identifiable, Equatable {
     public struct File: Sendable, Equatable {
         let repo: String, revision: String, path: String
@@ -14,7 +14,7 @@ public struct EmbeddingModel: Sendable, Identifiable, Equatable {
     public let repo: String
     public let dimensions: Int
     public let imageEdge: Int
-    /// Unter diesem Namen liegen die Vektoren in der Datenbank. Jedes Modell hat eigene, ein Wechsel überschreibt nichts.
+    /// The vectors have this name in the database. Each model has its own, a change overwrites nothing.
     public let kind: Store.VectorKind
     public let folder: String
     let imagePackage: String, textPackage: String
@@ -23,7 +23,7 @@ public struct EmbeddingModel: Sendable, Identifiable, Equatable {
 
     private static let baseRepo = "palmier-io/siglip2-base-coreml", baseRevision = "753b68cedb8061dde4ca3d5fb90dff1e382642a0"
     private static let bigRepo = "raphtlw/siglip2-so400m-patch16-384-coreml", bigRevision = "a71ea6a291d6d6410ab7c44bd67e665998a0b5da"
-    /// SigLIP 2 benutzt in allen Größen denselben Gemma-Tokenizer.
+    /// SigLIP 2 uses the same Gemma tokenizer in all sizes.
     private static let tokenizer = File(repo: baseRepo, revision: baseRevision, path: "tokenizer.zip", bytes: 5_460_173, sha256: "c37f2a8e8555d8561109564c4f60ee962b0072abddcfcfd599d321469d6d1ef5")
 
     public static let base = EmbeddingModel(

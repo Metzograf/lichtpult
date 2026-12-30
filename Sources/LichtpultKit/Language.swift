@@ -1,4 +1,4 @@
 import Foundation
 
-/// Übersetzter Text. Der englische Satz ist der Schlüssel in `Languages/Localizable.xcstrings` und zugleich der Rückfall.
+/// Translated text. The English sentence is the key in `Languages/Localizable.xcstrings` and also the fallback.
 public func L(_ text: LocalizedStringResource) -> String { String(localized: text) }

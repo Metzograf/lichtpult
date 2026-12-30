@@ -1,9 +1,9 @@
 import Foundation
 @testable import LichtpultKit
 
-/// Prüft das persönliche Modell auf einer KOPIE der Datenbank mit gespielten Vorlieben und mit echten Favoriten. Gibt nur Summen aus.
+/// Tests the personal model on a COPY of the database with simulated preferences and real favorites. Prints only totals.
 func tasteStatistics(_ db: URL) throws {
-    guard !db.path.hasPrefix(URL.applicationSupportDirectory.path) else { print("Bitte eine Kopie angeben."); exit(2) }
+    guard !db.path.hasPrefix(URL.applicationSupportDirectory.path) else { print("Pass a copy of the database."); exit(2) }
     let s = try Store(url: db), v = try s.vectors(.siglip)
     let items = try s.items().filter { $0.kind == .photo && $0.state == .analyzed && !$0.screenshot && v.row[$0.id] != nil }.sorted { $0.id < $1.id }
     var rng = Seeded(s: 7)
@@ -22,18 +22,18 @@ func tasteStatistics(_ db: URL) throws {
                 let sc = m.values(test, v), order = test.sorted { sc[$0.id]! > sc[$1.id]! }
                 real.append(Taste.auc(test.map { sc[$0.id]! }, test.map(gone))); said.append(m.quality); hits.append(Double(order.prefix(100).count(where: gone)) / 100)
             }
-            if !real.isEmpty { let c = Double(real.count); print(String(format: "%@ je %d: echt %.2f, selbst gemeldet %.2f (%.2f bis %.2f), oberste 100 richtig %.0f %%, %.2f s", name, n, real.reduce(0, +) / c, said.reduce(0, +) / c, said.min()!, said.max()!, hits.reduce(0, +) / c * 100, time)) }
+            if !real.isEmpty { let c = Double(real.count); print(String(format: "%@ with %d each: real %.2f, self-reported %.2f (%.2f to %.2f), top 100 right %.0f %%, %.2f s", name, n, real.reduce(0, +) / c, said.reduce(0, +) / c, said.min()!, said.max()!, hits.reduce(0, +) / c * 100, time)) }
         }
     }
-    evaluate("Gebrauchsfotos weg", { $0.metrics?.utility == true })
-    evaluate("Gebrauchsfotos weg, 15 % Irrtum", { $0.metrics?.utility == true }, noise: 0.15)
-    evaluate("Kein Favorit (echte Wahl)", { !$0.favorite })
-    var z = Seeded(s: 3); evaluate("Zufall", { _ in Bool.random(using: &z) })
-    // Strecken: gespielte Vorliebe für Gesichter vor Schärfe
+    evaluate("utility photos out", { $0.metrics?.utility == true })
+    evaluate("utility photos out, 15 % mistakes", { $0.metrics?.utility == true }, noise: 0.15)
+    evaluate("not a favorite (real choice)", { !$0.favorite })
+    var z = Seeded(s: 3); evaluate("chance", { _ in Bool.random(using: &z) })
+    // Scenes: simulated preferences
     let g = Grouping.series(items, try s.vectors(.vision)).filter { $0.ids.count > 1 }.shuffled(using: &rng), by = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
     func play(_ like: (Item) -> Float, _ n: Int) -> [Preference] { g.prefix(n).flatMap { x -> [Preference] in let i = x.ids.compactMap { by[$0] }, w = i.max { like($0) < like($1) }!; return i.filter { $0.id != w.id }.map { Preference(win: w, lose: $0, weight: 1, group: x.id) } } }
-    for (name, like) in [("Helligkeit und Kontrast", { (i: Item) in i.metrics!.mean * 3 + i.metrics!.std * 4 }), ("feste Bewertung", { Float(Judge.quality($0)) }), ("Zufall", { Float($0.id.hashValue % 1000) })] as [(String, (Item) -> Float)] {
-        for n in [15, 40, 150] { if let r = PickRule.train(play(like, n)) { print(String(format: "Strecken nach %@, %d: gelernt %.2f, fest %.2f, übernommen %@", name, n, r.quality, r.before, r.isBetter ? "ja" : "nein"), r.changes) } }
+    for (name, like) in [("brightness and contrast", { (i: Item) in i.metrics!.mean * 3 + i.metrics!.std * 4 }), ("fixed rating", { Float(Judge.quality($0)) }), ("chance", { Float($0.id.hashValue % 1000) })] as [(String, (Item) -> Float)] {
+        for n in [15, 40, 150] { if let r = PickRule.train(play(like, n)) { print(String(format: "Scenes by %@, %d: learned %.2f, fixed %.2f, adopted %@", name, n, r.quality, r.before, r.isBetter ? "yes" : "no"), r.changes) } }
     }
 }
 struct Seeded: RandomNumberGenerator { var s: UInt64; mutating func next() -> UInt64 { s &+= 0x9E3779B97F4A7C15; var z = s; z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) &* 0x94D049BB133111EB; return z ^ (z >> 31) } }

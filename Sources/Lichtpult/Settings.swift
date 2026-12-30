@@ -1,7 +1,7 @@
 import LichtpultKit
 import SwiftUI
 
-/// Stellschrauben der Erkennung. Alles wirkt sofort auf die gespeicherten Messwerte, ohne neuen Scan.
+/// Controls for the detection. Everything acts at once on the stored measurements, without a new scan.
 struct Tuning: Equatable, Codable {
     var gap: Double = 180
     var series: Double = 0.80

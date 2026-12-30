@@ -11,7 +11,7 @@ public enum VectorMath {
         vDSP_vsmul(v, 1, &s, &out, 1, vDSP_Length(v.count))
         return out
     }
-    /// Zeilen zu Spalten, für Matrixprodukte
+    /// rows to columns, for matrix products
     static func transposed(_ rows: [[Float]], dim: Int) -> [Float] {
         var out = [Float](repeating: 0, count: rows.count * dim)
         vDSP_mtrans(rows.flatMap { $0 }, 1, &out, 1, vDSP_Length(dim), vDSP_Length(rows.count))
@@ -24,7 +24,7 @@ public enum VectorMath {
     }
 }
 
-/// Alle Vektoren am Stück im Speicher. Bei 25.000 Bildern sind das rund 75 MB.
+/// All vectors in one piece in memory. For 25,000 photos, this is about 75 MB.
 public struct VectorIndex: Sendable {
     public private(set) var ids: [String] = []
     public private(set) var row: [String: Int] = [:]
@@ -42,7 +42,7 @@ public struct VectorIndex: Sendable {
     public mutating func remove(_ id: String) {
         guard let r = row.removeValue(forKey: id) else { return }
         let last = ids.count - 1
-        if r != last {   // letzte Zeile rückt in die Lücke
+        if r != last {   // the last row moves into the gap
             for k in 0..<dim { data[r * dim + k] = data[last * dim + k] }
             ids[r] = ids[last]; row[ids[r]] = r
         }
@@ -70,7 +70,7 @@ public struct VectorIndex: Sendable {
             .sorted { out[$0] > out[$1] }.prefix(limit).map { (ids[$0], out[$0]) }
     }
 
-    /// Ähnlichkeit der angegebenen Zeilen zu `count` Vektoren, zeilenweise hintereinander.
+    /// Similarity of the given rows to `count` vectors, row by row.
     func products(rows: [Int], transposed q: [Float], count k: Int) -> [Float] {
         var out = [Float](repeating: 0, count: rows.count * k)
         guard k > 0, !rows.isEmpty else { return out }
@@ -84,7 +84,7 @@ public struct VectorIndex: Sendable {
         return out
     }
 
-    /// Alle Paare über der Schwelle, blockweise als Matrixprodukt.
+    /// All pairs above the limit, block by block as a matrix product.
     public func pairs(among rows: [Int], above limit: Float) -> [(Int, Int)] {
         let n = rows.count
         guard n > 1 else { return [] }

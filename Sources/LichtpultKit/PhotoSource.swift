@@ -5,10 +5,10 @@ import Photos
 
 public struct LoadedImage: @unchecked Sendable {
     public var image: CGImage?
-    /// Das Original liegt nur in iCloud, gezeigt wird höchstens eine Vorschau.
+    /// The original is only in iCloud, the app shows a preview at most.
     public var inCloud: Bool
     public init(image: CGImage?, inCloud: Bool) { self.image = image; self.inCloud = inCloud }
-    /// Reicht die lokale Fassung nicht, um Einzelheiten zu erkennen? 1400 Punkte genügen, das Original ist nicht nötig.
+    /// Is the local version too small to see details? 1400 pixels are enough, the original is not necessary.
     public func isTooSmall(for i: Item) -> Bool {
         let have = image.map { max($0.width, $0.height) } ?? 0, full = max(i.width, i.height)
         return have < 1400 && (full == 0 || Double(have) < Double(full) * 0.9)
@@ -16,25 +16,25 @@ public struct LoadedImage: @unchecked Sendable {
 }
 
 public protocol PhotoSource: Sendable {
-    /// Zweite Zeile im Lösch-Dialog: Was passiert mit den Bildern?
+    /// Second line in the delete dialog: what happens to the photos?
     var isPhotosLibrary: Bool { get }
     func list() async throws -> [Item]
     func bytes(of id: String) -> Int64
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
-    /// Der einzige Weg, auf dem Lichtpult Bilder entfernt. Wird nur vom Bestätigungsdialog aufgerufen.
-    /// Meldet, welche Bilder danach wirklich weg sind. Nur die darf die App vergessen.
+    /// The only way in which Lichtpult removes photos. Only the confirmation dialog calls it.
+    /// Reports which photos are really gone afterwards. The app may forget only those.
     func moveToTrash(_ ids: [String]) async throws -> TrashResult
-    /// Aktueller Stand dieser Serienaufnahmen
+    /// Current state of these bursts
     func bursts(_ keys: Set<String>) -> [String: BurstState]
-    /// Bilder, die unter derselben Kennung inzwischen ein anderer Inhalt sind als beim Scan
+    /// Photos whose content changed under the same identifier since the scan
     func replaced(among items: [Item]) -> [String]
-    /// Aktueller Stand, nicht der vom letzten Scan
+    /// Current state, not the one from the last scan
     func favorites(among ids: [String]) -> Set<String>
-    /// Welche nicht mehr gelisteten Bilder sind wirklich weg und nicht bloß gerade unlesbar?
+    /// Which photos that are no longer listed are really gone, and not just unreadable right now?
     func confirmedMissing(_ ids: [String]) -> [String]
-    /// Trägt nach, was beim Auflisten fehlte, weil der Inhalt noch in der Cloud lag.
+    /// Adds what was missing in the list because the content was still in the cloud.
     func complete(_ item: inout Item)
-    /// Gleicht ein Cloud-Dienst diesen Ort ab, sodass Löschen auch andere Geräte trifft?
+    /// Does a cloud service synchronize this place, so that a deletion also affects other devices?
     var isSynced: Bool { get }
 }
 public extension PhotoSource {
@@ -45,14 +45,14 @@ public extension PhotoSource {
 
 public struct TrashError: LocalizedError { public let errorDescription: String? }
 
-// MARK: Fotos-Mediathek
+// MARK: Photo library
 
 public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     public let isPhotosLibrary = true
     private let lock = NSLock()
     private var assets: [String: PHAsset] = [:]
     public init() {}
-    /// Nur die Großansicht bricht Abrufe ab. Der Scan wartet sie immer ab, sonst hielte er ein Bild für unlesbar.
+    /// Only the large view cancels requests. The scan always waits for them, otherwise it would take a photo for unreadable.
     @TaskLocal public static var mayCancel = false
 
     public static func authorize() async -> PHAuthorizationStatus { await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
@@ -86,7 +86,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
 
     public func bytes(of id: String) -> Int64 {
         guard let a = asset(id) else { return 0 }
-        // Größe des Originals samt Live-Video; steht in der Mediathek auch dann, wenn es nur in iCloud liegt.
+        // Size of the original with its Live Photo video; the library knows it even if the original is only in iCloud.
         return PHAssetResource.assetResources(for: a).reduce(0) { sum, r in
             let key = "fileSize"
             guard r.responds(to: NSSelectorFromString(key)) else { return sum }
@@ -98,7 +98,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         guard let a = asset(id) else { return LoadedImage(image: nil, inCloud: false) }
         let first = await request(a, edge, network, .highQualityFormat)
         if first.image != nil || network { return first }
-        // Ohne Netz notfalls die kleine Vorschau, die Fotos immer lokal vorhält.
+        // Without the network, if necessary the small preview that Photos always keeps on the Mac.
         var small = await request(a, edge, false, .fastFormat)
         small.inCloud = true
         return small
@@ -118,7 +118,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         } } onCancel: { if stop { r.cancel() } }
     }
 
-    /// Antwortet genau einmal, auch wenn der Abruf abgebrochen wird. Fotos meldet sich dann nicht zuverlässig.
+    /// Answers exactly once, even if the request is canceled. Photos does not reliably call back then.
     private final class Request: @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: CheckedContinuation<LoadedImage, Never>?, number: PHImageRequestID?, cancelled = false
@@ -146,7 +146,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         return out
     }
 
-    /// Die Kennung gehört in der Mediathek fest zu einem Bild.
+    /// In the library, an identifier always belongs to one photo.
     public func replaced(among items: [Item]) -> [String] { [] }
 
     public func bursts(_ keys: Set<String>) -> [String: BurstState] {
@@ -164,7 +164,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         return out
     }
 
-    /// Hat dieser Mac schon gezeigt, dass er aus einer Serie nur die gewählten Bilder löscht? nil: noch nicht versucht
+    /// Has this Mac already shown that it deletes only the chosen photos of a burst? nil: not tried yet
     public static var partlyWorks: Bool? {
         get { UserDefaults.standard.object(forKey: "serienTeilweise") as? Bool }
         set { UserDefaults.standard.set(newValue, forKey: "serienTeilweise") }
@@ -179,7 +179,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         guard found.count == ids.count else {
             throw TrashError(errorDescription: L("Some photos are no longer in the library. Nothing was deleted. Find new photos, then try again."))
         }
-        // Serien direkt vor dem Löschen frisch ansehen, das Titelbild kann sich geändert haben.
+        // Look at the bursts again directly before the deletion, the key photo can have changed.
         var key: [String: String] = [:]
         found.enumerateObjects { a, _, _ in key[a.localIdentifier] = a.burstIdentifier }
         let plan = BurstPlan(ids, burst: { key[$0] }, states: bursts(Set(key.values)), partly: Self.partlyWorks != false)
@@ -190,11 +190,11 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         func round(_ part: [String]) async throws {
             let assets = fetch(part)
             try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
-            // „Erfolg“ heißt bei Serienaufnahmen nicht, dass jedes Bild weg ist. Deshalb nachsehen.
+            // For bursts, "success" does not mean that each photo is gone. So check.
             var left = Set<String>()
             for wait in [0, 1, 2] { try? await Task.sleep(for: .seconds(wait)); left = present(Set(part)); if left.isEmpty { break } }
             out.gone.formUnion(Set(part).subtracting(left))
-            // Verschwindet ein behaltenes Bild, dann nie wieder aus Serien nur teilweise löschen.
+            // If a kept photo disappears, never delete only a part of a burst again.
             if !plan.siblings.isEmpty {
                 out.lost = plan.siblings.subtracting(present(plan.siblings))
                 if !out.lost.isEmpty { Self.partlyWorks = false }
@@ -208,7 +208,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
             rest = ids.filter { !skip.contains($0) }
         }
         if !rest.isEmpty, out.lost.isEmpty {
-            // Wer die zweite Nachfrage ablehnt, hat die erste Löschung trotzdem schon bestätigt.
+            // Whoever declines the second question has still confirmed the first deletion.
             do { try await round(rest) } catch { if out.gone.isEmpty { throw error } }
         }
         let gone = out.gone
@@ -217,7 +217,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     }
 }
 
-// MARK: Ordner
+// MARK: Folder
 
 public final class FolderLibrary: PhotoSource, @unchecked Sendable {
     public let isPhotosLibrary = false
@@ -238,7 +238,7 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
             var item = Item(id: u.path, name: n, created: v.creationDate, modified: v.contentModificationDate, width: 0, height: 0,
                             bytes: FileFacts.size(v.fileSize), kind: isVideo ? .video : .photo,
                             screenshot: Self.screenshots.contains(where: n.hasPrefix))
-            // Was nur in der Cloud liegt, bleibt hier zu: Schon die Maße zu lesen würde es herunterladen.
+            // What is only in the cloud stays closed: even reading the dimensions would download it.
             if !FileFacts.isDataless(u.path) { complete(&item) }
             out.append(item)
         }
@@ -250,9 +250,9 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         item.width = p[kCGImagePropertyPixelWidth] as? Int ?? 0; item.height = p[kCGImagePropertyPixelHeight] as? Int ?? 0
         if let x = p[kCGImagePropertyExifDictionary] as? [CFString: Any], let d = x[kCGImagePropertyExifDateTimeOriginal] as? String { item.created = Self.exif.date(from: d) ?? item.created }
     }
-    /// iCloud Drive meldet macOS selbst, andere Dienste liegen seit macOS 12 unter Library/CloudStorage.
+    /// macOS itself reports iCloud Drive, other services are in Library/CloudStorage since macOS 12.
     public var isSynced: Bool { FileManager.default.isUbiquitousItem(at: root) || root.resolvingSymlinksInPath().path.contains("/Library/CloudStorage/") }
-    /// So nennt macOS Bildschirmfotos in den Sprachen, die Lichtpult spricht.
+    /// How macOS names screenshots in the languages that Lichtpult speaks.
     static let screenshots = ["Screenshot", "Screen Shot", "Bildschirmfoto", "Captura de pantalla", "Capture d", "Знімок екрана", "Знімок", "Снимок экрана", "截屏", "截圖", "スクリーンショット", "स्क्रीनशॉट"]
     public static let exif: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"; return f
@@ -269,7 +269,7 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         if let s = CGImageSourceCreateWithURL(u as CFURL, nil), CGImageSourceGetCount(s) > 0 {
             return LoadedImage(image: CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary), inCloud: false)
         }
-        // Eine Filmdatei darf auf andere Dateien oder Server verweisen. Solchen Verweisen folgt Lichtpult nicht.
+        // A movie file may refer to other files or servers. Lichtpult does not follow such references.
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u, options: [AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)]))
         g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: edge, height: edge)
         return LoadedImage(image: try? await g.image(at: .zero).image, inCloud: false)
@@ -285,12 +285,12 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
 
     public func bursts(_ keys: Set<String>) -> [String: BurstState] { [:] }
     public func moveToTrash(_ ids: [String]) async throws -> TrashResult {
-        // Direkt davor: Unter jedem Pfad liegt eine echte Datei, und zwar in diesem Ordner und nicht hinter einer Verknüpfung.
+        // Directly before: at each path there is a real file, in this folder and not behind a link.
         guard ids.allSatisfy({ FileFacts.presence($0) == .file && FileFacts.isInside($0, root) }) else {
             throw TrashError(errorDescription: L("Nothing was deleted because some files changed. Please look through the tray again."))
         }
         let urls = ids.map { URL(fileURLWithPath: $0) }
-        // Scheitert nur ein Teil, meldet macOS einen Fehler und trotzdem, was schon im Papierkorb liegt.
+        // If only a part fails, macOS reports an error and still says what is already in the Trash.
         let (moved, error): (Set<URL>, (any Error)?) = await withCheckedContinuation { c in
             NSWorkspace.shared.recycle(urls) { new, e in c.resume(returning: (Set(new.keys), e)) }
         }

@@ -7,7 +7,7 @@ extension Motif.Area {
     }
 }
 
-/// Fotos, die nur eine Notiz waren: nach Anlass gestapelt, nach Motiv filterbar.
+/// Photos that were only a note: stacked by occasion, filtered by subject.
 struct PurposeView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -30,7 +30,7 @@ struct PurposeView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) { ForEach(shown) { OccasionRow(occasion: $0).id($0.id) } }.padding(.bottom, 40)
                     }.id(only)
-                    .task {   // nach „Mehr davon“ wieder an derselben Stelle
+                    .task {   // back at the same position after "More like this"
                         guard let a = model.purposeAnchor else { return }
                         for wait in [0.05, 0.5] { try? await Task.sleep(for: .seconds(wait)); proxy.scrollTo(a, anchor: .top) }
                         model.purposeAnchor = nil
@@ -100,7 +100,7 @@ private struct OccasionRow: View {
     }
 }
 
-/// Alles, was den Bildern eines Stapels ähnelt, aus der ganzen Mediathek.
+/// Everything in the whole library that is similar to the photos of a stack.
 struct AlikeView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -117,7 +117,7 @@ struct AlikeView: View {
     }
 }
 
-/// Steht überall dort, wo ohne Modell nichts zu sehen ist, und führt direkt dorthin.
+/// Appears wherever nothing can be shown without a model, and leads directly there.
 struct NeedsModel: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -126,7 +126,7 @@ struct NeedsModel: View {
     }
 }
 
-/// Welche Motive vorgeschlagen werden, in den Einstellungen.
+/// Which subjects are suggested, in the settings.
 struct MotifPicker: View {
     @Environment(AppModel.self) private var model
     var body: some View {

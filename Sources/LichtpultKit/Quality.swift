@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Belichtung und Schärfe direkt aus den Bildpunkten.
+/// Exposure and sharpness directly from the pixels.
 public enum Quality {
     public static let workingEdge = 512
 
@@ -43,11 +43,11 @@ public enum Quality {
         return m
     }
 
-    /// Re-Blur-Verfahren nach Crété u. a. (2007), je Kachel und in vier Richtungen.
+    /// Re-blur method by Crété et al. (2007), per tile and in four directions.
     ///
-    /// Das Bild wird zusätzlich weichgezeichnet. Ein scharfes Bild verliert dabei viel Kantenenergie, ein
-    /// unscharfes kaum. Gewertet werden die schärfsten Kacheln, damit ein Porträt mit weichem Hintergrund
-    /// nicht als unscharf gilt. Die unschärfste Richtung zählt, weil Verwackeln nur in einer Richtung verwischt.
+    /// The photo is blurred once more. A sharp photo loses a lot of edge energy, a blurred one
+    /// hardly any. The sharpest tiles count, so that a portrait with a soft background
+    /// is not taken for blurred. The least sharp direction counts, because camera shake blurs in one direction only.
     static func sharpness(_ g: Gray) -> (Float, Float) {
         let grid = 8, r = 4
         let tw = max(1, g.w / grid), th = max(1, g.h / grid)
@@ -66,7 +66,7 @@ public enum Quality {
                     for y in y0..<y1 { for x in x0..<x1 {
                         let i = y * g.w + x
                         let df = abs(p[i] - p[i - step])
-                        // Differenz zweier benachbarter 9er-Mittel = Randwerte / 9
+                        // difference of two neighboring means of 9 = edge values / 9
                         let db = abs(p[i + r * step] - p[i - (r + 1) * step]) / 9
                         orig += df; kept += max(0, df - db)
                     } }
@@ -77,7 +77,7 @@ public enum Quality {
                 } }
             }
         }
-        // Flächen ohne Struktur (Himmel, Wand) sagen nichts über Schärfe aus.
+        // Areas without structure (sky, wall) say nothing about sharpness.
         let usable = tileEnergy.indices.filter { tileEnergy[$0] > 0.004 }
         guard usable.count >= 2 else { return (1, 0) }
         let worst = usable.map { t in tileBlur[t].max()! }.sorted()

@@ -1,9 +1,0 @@
-{
-  "fill" : { "solid" : "srgb:0.035,0.04,0.16,1.00000" },
-  "groups" : [ {
-    "layers" : [ { "glass" : false, "image-name" : "Zeichnung.png", "name" : "Zeichnung" } ],
-    "shadow" : { "kind" : "none", "opacity" : 0 },
-    "translucency" : { "enabled" : false, "value" : 0 }
-  } ],
-  "supported-platforms" : { "squares" : [ "macOS" ] }
-}

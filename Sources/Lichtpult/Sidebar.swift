@@ -63,6 +63,12 @@ struct ScanStatus: View {
     var body: some View {
         let p = model.progress
         VStack(alignment: .leading, spacing: 7) {
+            if model.installing != nil {
+                let q = model.modelProgress ?? 0
+                Text(q < 0.999 ? L("Image model: \(Fmt.percent(Int(q * 100))) loaded") : L("Setting up and checking")).foregroundStyle(Ink.muted).monospacedDigit()
+            } else if model.modelError != nil, model.siglip == nil {
+                HStack { Text(L("Image model did not load")).foregroundStyle(Ink.grease); Spacer(); Button(L("Try again")) { model.install(model.activeModel) }.buttonStyle(.plain).foregroundStyle(Ink.accent) }
+            }
             if model.scanning {
                 HStack {
                     Text(p.total == 0 ? L("Counting photos") : L("\(Fmt.n(p.done)) of \(Fmt.n(p.total))")).monospacedDigit()
