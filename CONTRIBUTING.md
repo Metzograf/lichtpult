@@ -65,7 +65,7 @@ To test the packaging without a release, start the "Release" workflow manually o
 
 ### Sign and notarize the app
 
-The release has an ad-hoc signature until the "release" environment of the repository has five secrets. With them, the workflow signs the app and Apple notarizes it. You need a membership in the Apple Developer Program.
+The workflow signs the app and Apple notarizes it. For this, the "release" environment of the repository has five secrets. Without them, the app gets an ad-hoc signature and macOS blocks its first start. You need a membership in the Apple Developer Program.
 
 1. In the Xcode settings, open your account, then "Manage Certificates". Add a "Developer ID Application" certificate.
 2. Export this certificate as a `.p12` file with a password.
@@ -81,5 +81,3 @@ The release has an ad-hoc signature until the "release" environment of the repos
    ```
 
 Keep both files in a safe place. Do not add them to the repository.
-
-After the first notarized release, remove the instructions for the blocked first start from `README.md`.

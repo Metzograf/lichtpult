@@ -17,12 +17,9 @@ You need a Mac with Apple silicon and macOS 26 or later.
 
 1. Download the newest `.dmg` file from [Releases](https://github.com/Metzograf/lichtpult/releases/latest).
 2. Open the file and move Lichtpult to "Applications".
-3. Open Lichtpult. macOS blocks the first start, because Apple did not examine the app.
-4. Allow the start in System Settings, as the picture shows. macOS then asks for your password.
+3. Open Lichtpult. macOS asks you to confirm the first start, because the app is from the internet.
 
-![Click "Done", open "Privacy & Security" in System Settings, then click "Open Anyway"](docs/first-start.png)
-
-You do this only one time for each version that you download.
+The app has a Developer ID signature, and Apple notarized it.
 
 ## The first start
 
