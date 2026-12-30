@@ -46,7 +46,7 @@ struct LoupeView: View {
             .onKeyPress(.rightArrow) { move(1); return .handled }
             .onKeyPress("x") { model.toggle(id); return .handled }
             .onKeyPress("k") { model.keep(id); return .handled }
-            .task(id: id) { similar = model.similar(to: id) }
+            .task(id: version) { similar = model.similar(to: id) }
             .task(id: "\(version)#\(retry)") { await load(item, version) }
         }
     }

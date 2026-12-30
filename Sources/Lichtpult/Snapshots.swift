@@ -41,6 +41,9 @@ enum Snapshots {
             v.cacheDisplay(in: v.bounds, to: r)
             try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appending(path: "\(n).png"))
         }
+        if env["LICHTPULT_SICHER"] != nil {   // Datei ersetzen, löschen, alter Ordner: nur im eigenen Testordner
+            await safety(m, env["LICHTPULT_ORDNER"]!, shot); NSApp.terminate(nil); return
+        }
         if env["LICHTPULT_SEITE"] != nil {   // Fensterbilder für die Website, mit eigenen Testfotos
             func n(_ id: String) -> String { URL(fileURLWithPath: id).deletingPathExtension().lastPathComponent }
             NSApp.appearance = NSAppearance(named: .aqua); try? await Task.sleep(for: .seconds(2))
@@ -248,6 +251,38 @@ enum Snapshots {
             }
         }
         NSApp.terminate(nil)
+    }
+
+    /// Prüft an echten Dateien und mit dem echten Tastenbefehl, dass eine Entscheidung nie für ein anderes Bild gilt.
+    private static func safety(_ m: AppModel, _ root: String, _ shot: (String, () -> NSWindow?) async -> Void) async {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: root + "/.lichtpult-testordner") else { print("KEIN TESTORDNER"); return }
+        func wait() async { try? await Task.sleep(for: .seconds(0.6)); while m.scanning { try? await Task.sleep(for: .seconds(0.1)) }; try? await Task.sleep(for: .seconds(0.6)) }
+        func pressCmdR() async {
+            NSApp.activate(); NSApp.windows.first { $0.isVisible }?.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.4))
+            let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil, characters: "r", charactersIgnoringModifiers: "r", isARepeat: false, keyCode: 15)!
+            print("Cmd+R angenommen:", NSApp.mainMenu?.performKeyEquivalent(with: e) ?? false); await wait()
+        }
+        func marks() -> String { m.marks.sorted { $0.key < $1.key }.map { URL(fileURLWithPath: $0.key).lastPathComponent + "=" + $0.value.rawValue }.joined(separator: " ") }
+        print("BESTAND", m.items.count, "ausgewertet", m.items.count { $0.state == .analyzed }, "suchbar", m.searchable, "Marken", marks(), "Entscheidungen", m.decisions.count)
+        for (round, sameDate) in [false, true].enumerated() {
+            let id = root + (sameDate ? "/IMG_4711.jpg" : "/IMG_4596.jpg"), new = root + (sameDate ? "/IMG_4550.jpg" : "/IMG_4636.jpg")
+            m.show(id, in: [id]); await shot("a\(round)-1-vorher", { nil })
+            if !m.isOut(id) { m.toggle(id) }
+            print("RUNDE", sameDate ? "gleiches Datum" : "neues Datum", "in Ablage:", m.isOut(id)); await shot("a\(round)-2-markiert", { nil })
+            let date = try! fm.attributesOfItem(atPath: id)[.modificationDate] as! Date
+            try! Data(contentsOf: URL(fileURLWithPath: new)).write(to: URL(fileURLWithPath: id))
+            try! fm.setAttributes([.modificationDate: sameDate ? date : Date()], ofItemAtPath: id)
+            // Löschen, bevor die App die neue Datei kennt
+            await m.deleteConfirmed([id]); print("  Löschen vor dem Suchen: Datei noch da:", fm.fileExists(atPath: id), m.notice ?? "-"); await wait()
+            await pressCmdR()
+            print("  Marke weg:", m.marks[id] == nil, "Rückgängig holt sie zurück:", { m.undo(); return m.marks[id] != nil }()); await shot("a\(round)-3-ersetzt", { nil })
+            m.loupeID = nil
+        }
+        let id = root + "/IMG_4640.jpg", n = m.items.count
+        if !m.isOut(id) { m.toggle(id) }; m.section = .tray; await m.askDelete(); await shot("b-1-dialog", { NSApp.windows.first { $0.isSheet && $0.isVisible } })
+        await m.deleteConfirmed([id]); await wait()
+        print("LÖSCHEN", m.notice ?? "-", "aus dem Ordner weg:", !fm.fileExists(atPath: id), "Bestand", n, "->", m.items.count); await shot("b-2-danach", { nil })
     }
 }
 
