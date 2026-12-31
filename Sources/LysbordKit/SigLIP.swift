@@ -75,8 +75,9 @@ public final class SigLIP: @unchecked Sendable {
         for f in model.files {
             let base = before, target = tmp.appending(path: f.path)
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try await Downloader(target: target, limit: f.bytes) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
-            guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: L("\(f.path) has a wrong checksum. Nothing was installed.")) }
+            let broken = L("\(f.path) has a wrong checksum. Nothing was installed.")
+            try await Downloader(target: target, limit: f.bytes, refused: L("Hugging Face refused the download."), tooLarge: broken) { got in progress(Double(base + got) / Double(model.bytes)) }.run(f.url)
+            guard try checksum(target) == f.sha256 else { throw Failure(errorDescription: broken) }
             if f.path.hasSuffix(".zip") { try unzip(target, to: tmp.appending(path: f.path + ".d")) }
             before += f.bytes
         }
@@ -128,35 +129,6 @@ public final class SigLIP: @unchecked Sendable {
         p.arguments = ["-x", "-k", zip.path, dir.path]
         try p.run(); p.waitUntilExit()
         guard p.terminationStatus == 0 else { throw Failure(errorDescription: L("Could not unpack \(zip.lastPathComponent).")) }
-    }
-
-    private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-        let target: URL, limit: Int64; let tick: @Sendable (Int64) -> Void
-        var c: CheckedContinuation<Void, Error>?; var moveError: Error?
-        init(target: URL, limit: Int64, tick: @escaping @Sendable (Int64) -> Void) { self.target = target; self.limit = limit; self.tick = tick }
-        func run(_ u: URL) async throws {
-            let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
-            defer { s.finishTasksAndInvalidate() }
-            let task = s.downloadTask(with: u)
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { c = $0; task.resume() }
-            } onCancel: { task.cancel() }
-        }
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
-            do {
-                guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(errorDescription: L("Hugging Face refused the download.")) }
-                try FileManager.default.moveItem(at: l, to: target)
-            } catch { moveError = error }
-        }
-        func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten t: Int64, totalBytesExpectedToWrite: Int64) {
-            // More than announced cannot be the right file. Do not fill the disk first.
-            guard t <= limit else { moveError = Failure(errorDescription: L("\(target.lastPathComponent) has a wrong checksum. Nothing was installed.")); downloadTask.cancel(); return }
-            tick(t)
-        }
-        func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) {
-            if let e = moveError ?? e { c?.resume(throwing: e) } else { c?.resume() }
-            c = nil
-        }
     }
 }
 

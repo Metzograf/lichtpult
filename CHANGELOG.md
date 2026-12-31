@@ -2,6 +2,13 @@
 
 This project uses [Semantic Versioning](https://semver.org). Each version has a git tag such as `v1.14.0`.
 
+## 1.16.0
+
+### Added
+
+- Lysbord finds new versions on its own and installs them with one click. You can switch off the automatic check in Settings.
+- The changelog is now in Settings.
+
 ## 1.15.0
 
 ### Changed

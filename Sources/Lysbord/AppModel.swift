@@ -54,6 +54,7 @@ final class AppModel {
     /// What Lysbord has deleted so far
     private(set) var deleted = Store.Deleted()
 
+    let updates = Updates()
     var progress = ScanProgress()
     var scanning = false
     /// Photos seen last, for the moving strip, newest first

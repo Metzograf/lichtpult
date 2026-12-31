@@ -28,7 +28,7 @@ xcrun actool Icon/Lysbord.icon --compile "$TMP" --app-icon Lysbord --platform ma
 cp "$TMP/Assets.car" "$APP/Contents/Resources/"
 iconutil -c icns Icon/Lysbord.iconset -o "$APP/Contents/Resources/Lysbord.icns"
 for F in Languages/*.xcstrings; do xcrun xcstringstool compile "$F" --output-directory "$APP/Contents/Resources"; done
-cp LICENSE THIRD_PARTY.md "$APP/Contents/Resources/"
+cp LICENSE THIRD_PARTY.md CHANGELOG.md "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -48,6 +48,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPhotoLibraryUsageDescription</key><string>Lysbord reads your photos on this Mac to find blurred, black and duplicate shots. Only what you explicitly confirm is deleted.</string>
+${TESTBED:+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>}
 </dict></plist>
 P
 

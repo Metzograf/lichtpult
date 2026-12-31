@@ -43,7 +43,7 @@ Set `LYSBORD_SHOTS` to a folder, and the test version saves a picture of each vi
 ## Rules
 
 - The app deletes only photos that the user confirmed. A change to `moveToTrash` or `Burst.swift` needs a test.
-- The app sends nothing on its own. Do not add telemetry.
+- The app sends no data about the user or the Mac. The only automatic request asks GitHub for new versions. Do not add telemetry.
 - Each new text needs all nine languages in `Languages/Localizable.xcstrings`. A test checks this.
 - Keep the user interface short. Put an explanation behind an info symbol.
 - Do not commit photos, databases or model files.
@@ -51,7 +51,7 @@ Set `LYSBORD_SHOTS` to a folder, and the test version saves a picture of each vi
 
 ## Release a version
 
-1. Add the version to `CHANGELOG.md`.
+1. Add the version to `CHANGELOG.md`. The app shows these points to the user before and after the update, and GitHub shows them with the release.
 2. Make a tag on `main` and push it:
 
    ```bash

@@ -11,7 +11,8 @@ struct Sidebar: View {
                 Button { model.section = .settings } label: {
                     Image(systemName: "gearshape").font(.system(size: 13.5)).foregroundStyle(model.section == .settings ? Ink.accent : Ink.muted)
                         .frame(width: 28, height: 28).background(model.section == .settings ? Ink.accent.opacity(0.11) : .clear, in: .rect(cornerRadius: 6)).contentShape(.rect)
-                }.buttonStyle(.plain).help(L("Settings (⌘,)")).accessibilityLabel(L("Settings"))
+                        .overlay(alignment: .topTrailing) { if !model.updates.newer.isEmpty { Circle().fill(Ink.accent).frame(width: 7, height: 7).overlay { Circle().strokeBorder(Ink.pane, lineWidth: 1).padding(-1) }.padding(4) } }
+                }.buttonStyle(.plain).help(model.updates.newer.isEmpty ? L("Settings (⌘,)") : L("Update available")).accessibilityLabel(model.updates.newer.isEmpty ? L("Settings") : Fmt.list(L("Settings"), L("Update available")))
             }.padding(.leading, 20).padding(.trailing, 12).padding(.top, 8).padding(.bottom, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {

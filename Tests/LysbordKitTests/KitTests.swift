@@ -387,6 +387,43 @@ final class KitTests: XCTestCase {
         }
     }
 
+    func testVersionsCompareByNumber() throws {
+        XCTAssertLessThan(try XCTUnwrap(Version("1.9.3")), try XCTUnwrap(Version("v1.10")))
+        XCTAssertEqual(Version("1.16"), Version("v1.16.0"))
+        for bad in ["", "1", "1.x", "1..2", "1.2.3.4", "1.2-beta", "-1.2", "1.²"] { XCTAssertNil(Version(bad), bad) }
+    }
+
+    func testReleasesTakeOnlyFinishedVersionsWithADiskImage() throws {
+        func entry(_ tag: String, asset: String, _ more: String = "") -> String {
+            #"{"tag_name":"\#(tag)","draft":false,"prerelease":false,"body":"New:\r\n### Added\r\n\r\n- One\r\n  more\r\n* Two\r\n\r\nEnd","assets":[{"name":"\#(asset)","size":7,"browser_download_url":"https://github.com/x.dmg","digest":"sha256:ab"}]\#(more)}"#
+        }
+        let draft = entry("v3.0.0", asset: "Lysbord-3.0.0.dmg").replacingOccurrences(of: "draft\":false", with: "draft\":true")
+        let test = entry("v2.9.0", asset: "Lysbord-2.9.0.dmg").replacingOccurrences(of: "prerelease\":false", with: "prerelease\":true")
+        let json = "[\([entry("v1.9.0", asset: "Lysbord-1.9.0.dmg"), draft, test, entry("nightly", asset: "Lysbord.dmg"), entry("v1.11.0", asset: "Other-1.11.0.dmg"), entry("v1.10.0", asset: "Lysbord-1.10.0.dmg")].joined(separator: ","))]"
+        let all = try Release.list(Data(json.utf8))
+        XCTAssertEqual(all.map(\.version.description), ["1.10.0", "1.9.0"])
+        XCTAssertEqual(all[0].changes.points, ["One more", "Two"]); XCTAssertEqual(all[0].sha256, "ab")
+        XCTAssertThrowsError(try Release.list(Data("{}".utf8)))
+    }
+
+    /// The app shows this file, so each version needs points.
+    func testChangelogIsReadable() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let all = Changes.all(try String(contentsOf: root.appending(path: "CHANGELOG.md"), encoding: .utf8))
+        XCTAssertEqual(all.map(\.version), all.map(\.version).sorted(by: >)); XCTAssertGreaterThan(all.count, 3)
+        for c in all where c.version > Version("1.13.0")! { XCTAssertFalse(c.points.isEmpty, "\(c.version)") }
+    }
+
+    func testOnlyTheDeveloperCanReplaceTheApp() {
+        // An app from Apple has a valid signature, but no team and a different name.
+        let foreign = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+        XCTAssertTrue(Update.isSigned(foreign, "anchor apple"))
+        XCTAssertFalse(Update.isSigned(foreign, "anchor apple generic and certificate leaf[subject.OU] = \"RPG2T23B9Y\""))
+        XCTAssertFalse(Update.isSigned(URL(fileURLWithPath: "/nothing.app"), "anchor apple")); XCTAssertFalse(Update.isSigned(foreign, "not a rule"))
+        XCTAssertFalse(Update.canReplace(foreign))
+        XCTAssertThrowsError(try Update.check(foreign, is: Version("1.0.0")!, signed: "identifier \"de.metzograf.lysbord\""))
+    }
+
     func testOldNameTakesOverDataAndSettingsOnce() throws {
         let fm = FileManager.default, base = fm.temporaryDirectory.appending(path: "lysbord-\(UUID())"), old = base.appending(path: "Lichtpult"), new = base.appending(path: "Lysbord")
         let suite = "lysbord-test-\(UUID())", d = UserDefaults(suiteName: suite)!

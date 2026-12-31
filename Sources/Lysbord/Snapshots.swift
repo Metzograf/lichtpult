@@ -85,6 +85,24 @@ enum Snapshots {
             }
             NSApp.terminate(nil); return
         }
+        if let mode = env["LYSBORD_UPDATE"] {   // Updates from a local server, see LYSBORD_FEED
+            let u = m.updates; for _ in 0..<40 where u.checked == nil || u.working { try? await Task.sleep(for: .seconds(0.25)) }
+            print("UPDATE", Updates.current, "newer", u.newer.map(\.version), "can install", u.canInstall, "step", u.step, "notice", m.notice ?? "-")
+            if mode == "install" || mode == "cancel" {
+                guard !u.newer.isEmpty else { await shot("after-update"); NSApp.terminate(nil); return }
+                m.section = .settings; u.install(m)
+                if mode == "cancel" { try? await Task.sleep(for: .seconds(0.1)); u.cancel() }
+                while u.working { try? await Task.sleep(for: .seconds(0.1)) }
+                print("STOPPED", u.step); NSApp.terminate(nil); return
+            }
+            for (look, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: name); m.section = .overview; await shot("\(look)-1-overview")
+                m.section = .settings; await shot("\(look)-2-settings")
+                u.show(.loading(0.42)); await shot("\(look)-3-loading"); u.show(.failed(L("The update is damaged or does not come from the developer. Nothing was changed."))); await shot("\(look)-4-failed"); u.show(.idle)
+                u.history = true; await shot("\(look)-5-changelog") { w.attachedSheet }; u.history = false; try? await Task.sleep(for: .seconds(1))
+            }
+            NSApp.terminate(nil); return
+        }
         if env["LYSBORD_SAFETY"] != nil {   // Replace a file, delete, old folder: only in its own test folder
             await safety(m, env["LYSBORD_FOLDER"]!, shot); NSApp.terminate(nil); return
         }

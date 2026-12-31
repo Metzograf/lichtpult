@@ -24,6 +24,8 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("Settings")).font(.title).padding(.top, 22).padding(.bottom, 20)
 
+                block(L("Updates"), L("Version \(AppModel.version)"), info: L("Lysbord asks GitHub for the newest version at each start and once a day. GitHub sees your IP address. Lysbord installs only updates that are signed by the developer and checked by Apple.")) { UpdateSettings() }
+
                 block(L("Model"), info: L("Lets you search in your own words and find similar photos. It runs only on this Mac. If you switch, only missing photos are calculated again. Your marks stay.")) {
                     VStack(spacing: 0) {
                         ForEach(EmbeddingModel.all) { m in

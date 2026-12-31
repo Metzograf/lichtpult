@@ -19,6 +19,7 @@ struct LysbordApp: App {
         .defaultSize(width: 1320, height: 860)
         .commands {
             CommandGroup(replacing: .appSettings) { Button(L("Settings …")) { model.loupeID = nil; model.section = .settings }.keyboardShortcut(",").disabled(model.phase != .ready) }
+            CommandGroup(after: .appInfo) { Button(L("Check for Updates …")) { model.loupeID = nil; model.section = .settings; Task { await model.updates.check() } }.disabled(model.phase != .ready) }
             CommandGroup(replacing: .undoRedo) { Button(L("Undo Mark")) { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo) }
             CommandGroup(replacing: .newItem) {
                 Button(L("Open Folder …")) { model.chooseFolder() }.keyboardShortcut("o")
@@ -83,6 +84,7 @@ struct RootView: View {
         .sheet(isPresented: $model.explaining) { HowItLearns() }
         .sheet(item: $model.feedback) { FeedbackSheet(draft: $0) }
         .task { await model.lookForCrash() }
+        .task { model.updates.welcome(model); await model.updates.watch() }
         .sheet(isPresented: $model.confirming) { let held = model.heldBack, skip = Set(held)
             ConfirmDelete(ids: model.out.filter { !skip.contains($0) }, held: held.count, plan: model.burstPlan) }
     }
