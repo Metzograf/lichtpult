@@ -813,6 +813,11 @@ final class AppModel {
         return await Task.detached(priority: .userInitiated) { await PhotosLibrary.$mayCancel.withValue(true) { await source.image(id, edge: 2048, network: network) } }.valueOnCancel()
     }
 
+    func video(_ id: String, network: Bool) async -> LoadedVideo {
+        guard let source else { return LoadedVideo(item: nil, inCloud: false) }
+        return await Task.detached(priority: .userInitiated) { await source.video(id, network: network) }.valueOnCancel()
+    }
+
     func show(_ id: String, in list: [String]) { loupe = list; loupeID = id }
     func ids(in month: Date) -> [String] {
         items.filter { $0.created.map { Calendar.current.isDate($0, equalTo: month, toGranularity: .month) } ?? false }

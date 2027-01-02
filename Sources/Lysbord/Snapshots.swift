@@ -1,5 +1,6 @@
 #if TESTBED
 import AppKit
+import AVKit
 import LysbordKit
 
 /// Only for tests with LYSBORD_FOLDER: photographs the app's own window in each view, without the screen recording permission.
@@ -102,6 +103,43 @@ enum Snapshots {
                 u.history = true; await shot("\(look)-5-changelog") { w.attachedSheet }; u.history = false; try? await Task.sleep(for: .seconds(1))
             }
             NSApp.terminate(nil); return
+        }
+        if env["LYSBORD_FILM"] != nil {   // Play videos in the large view, also as if they were only in iCloud
+            w.makeKeyAndOrderFront(nil); NSApp.activate()
+            func find<V: NSView>(_ v: NSView?, _ t: V.Type) -> V? { guard let v else { return nil }; return v as? V ?? v.subviews.lazy.compactMap { find($0, t) }.first }
+            var view: AVPlayerView? { find(w.contentView, AVPlayerView.self) }
+            func state() -> String { guard let v = view, let p = v.player else { return "no player" }; return "\(p.timeControlStatus == .playing ? "playing" : p.timeControlStatus == .paused ? "paused" : "waiting") at \(String(format: "%.1f", p.currentTime().seconds)) picture \(v.isReadyForDisplay)" }
+            func key(_ c: String, _ code: UInt16) async {
+                for t in [NSEvent.EventType.keyDown, .keyUp] { w.sendEvent(NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: code)!) }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+            func click(_ p: NSPoint) async {
+                for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { w.sendEvent(NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
+                try? await Task.sleep(for: .seconds(0.6))
+            }
+            func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+            let all = m.items.sorted { $0.name < $1.name }.map(\.id), hold = Double(env["LYSBORD_FILM"]!) ?? 0
+            func id(_ n: String) -> String { all.first { $0.hasSuffix("/" + n) }! }
+            let wide = id("b-wide.mp4"), stage = NSPoint(x: (w.contentView!.bounds.width - 301) / 2, y: w.contentView!.bounds.height / 2)
+            NSApp.appearance = NSAppearance(named: .aqua)
+            m.show(wide, in: all); await shot("film-1-still"); print("STILL:", state()); await pause(hold)
+            await click(stage); await pause(1.5); print("CLICK on play:", state(), "WINDOW", w.windowNumber); await shot("film-2-playing"); await pause(hold)
+            await key(" ", 49); print("SPACE:", state()); await key(" ", 49); print("SPACE:", state())
+            await key("x", 7); print("X:", m.isOut(wide), state()); await key("k", 40); print("K:", m.marks[wide]?.rawValue ?? "-", state())
+            if let v = view { await click(v.convert(NSPoint(x: v.bounds.midX, y: v.bounds.midY), to: nil)) }
+            await key("x", 7); print("X after a click into the video:", m.isOut(wide), state()); m.clearTray()
+            let old = view?.player; await key("\u{F703}", 124); print("RIGHT ARROW:", m.loupeID.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "-", state(), "old one stopped:", old?.rate == 0, old?.currentItem == nil)
+            m.loupeID = id("c-tall.mov"); await pause(0.5); await key(" ", 49); await pause(1.5); print("TALL:", state()); await shot("film-3-tall"); await pause(hold)
+            await pause(5); print("AT THE END:", state()); await key(" ", 49); await pause(0.5); print("AGAIN:", state())
+            let p2 = view?.player; await key("\u{1B}", 53); print("ESCAPE:", m.loupeID == nil, "stopped:", p2?.currentItem == nil)
+            m.show(id("d-broken.mp4"), in: all); await pause(0.5); await key(" ", 49); await pause(1); print("BROKEN:", state()); await shot("film-4-broken"); m.loupeID = nil; await pause(0.5)
+            let real = m.sourceNow!, cloud = CloudFake(real); m.swap(source: cloud); m.show(wide, in: all); await pause(0.5)
+            print("CLOUD before play, loads:", cloud.videos); await key(" ", 49); await pause(0.2); await shot("film-5-cloud"); await pause(hold); await pause(2.5); print("CLOUD:", state(), "loads:", cloud.videos)
+            m.loupeID = nil; await pause(0.5); m.show(wide, in: all); await pause(0.5); await key(" ", 49); await pause(0.3); await key("\u{F703}", 124); await pause(3); print("LEFT while loading:", state())
+            cloud.offline = true; m.loupeID = nil; await pause(0.5); m.show(wide, in: all); await pause(0.5); await key(" ", 49); await pause(3); print("OFFLINE:", state()); await shot("film-6-offline")
+            cloud.offline = false; await key(" ", 49); await pause(3.5); print("TRY AGAIN:", state()); m.loupeID = nil; m.swap(source: real)
+            await pause(0.5); m.show(id("a-photo.jpg"), in: all); await pause(0.5); await key(" ", 49); print("SPACE on a photo closes:", m.loupeID == nil)
+            NSApp.appearance = NSAppearance(named: .darkAqua); m.show(wide, in: all); await shot("film-7-dark"); NSApp.terminate(nil); return
         }
         if env["LYSBORD_SAFETY"] != nil {   // Replace a file, delete, old folder: only in its own test folder
             await safety(m, env["LYSBORD_FOLDER"]!, shot); NSApp.terminate(nil); return
@@ -350,7 +388,7 @@ enum Snapshots {
 
 /// Behaves like iCloud Photos with "Optimize Storage": only small on this Mac, large after a while.
 final class CloudFake: PhotoSource, @unchecked Sendable {
-    let base: any PhotoSource; var loaded = 0, offline = false
+    let base: any PhotoSource; var loaded = 0, videos = 0, offline = false
     init(_ b: any PhotoSource) { base = b }
     var isPhotosLibrary: Bool { base.isPhotosLibrary }
     func list() async throws -> [Item] { try await base.list() }
@@ -360,6 +398,11 @@ final class CloudFake: PhotoSource, @unchecked Sendable {
         if !network { return LoadedImage(image: await base.image(id, edge: 120, network: false).image, inCloud: true) }
         loaded += 1; try? await Task.sleep(for: .seconds(2.5))
         return offline ? LoadedImage(image: nil, inCloud: true) : await base.image(id, edge: edge, network: true)
+    }
+    func video(_ id: String, network: Bool) async -> LoadedVideo {
+        if !network { return LoadedVideo(item: nil, inCloud: true) }
+        videos += 1; try? await Task.sleep(for: .seconds(2.5))
+        return offline ? LoadedVideo(item: nil, inCloud: true) : await base.video(id, network: true)
     }
     /// Claims success but leaves half of the photos. It touches nothing.
     func moveToTrash(_ ids: [String]) async throws -> TrashResult { TrashResult(gone: Set(ids.prefix(ids.count / 2))) }

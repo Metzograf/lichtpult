@@ -119,6 +119,7 @@ The app then makes sure that the other photos are still there.
 - The app uses the network only for these tasks:
   - It downloads the image model from Hugging Face after you choose it.
   - It gets a larger version of a photo from iCloud when you open the large view.
+  - It gets a video from iCloud when you play it.
   - It asks GitHub for a new version at each start and once a day. GitHub sees your IP address. You can switch this off in the settings.
   - It downloads an update from GitHub after you click "Update and restart".
   - It gets missing previews from iCloud during a scan. This option is off by default.

@@ -2,6 +2,12 @@
 
 This project uses [Semantic Versioning](https://semver.org). Each version has a git tag such as `v1.14.0`.
 
+## 1.17.0
+
+### Added
+
+- Videos play in the large view. Press the play button or the space bar. A video that is only in iCloud loads when you play it.
+
 ## 1.16.0
 
 ### Added
