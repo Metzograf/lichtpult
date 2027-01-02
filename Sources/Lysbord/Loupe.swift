@@ -8,6 +8,7 @@ struct LoupeView: View {
     @State private var cloud = Cloud.none
     @State private var retry = 0
     @State private var similar: [String] = []
+    @State private var film = Film()
     @FocusState private var focus: Bool
     var body: some View {
         if let id = model.loupeID, let item = model.byID[id] {
@@ -17,9 +18,15 @@ struct LoupeView: View {
                     Ink.sunken
                     // The photo itself always stays unchanged here, only the frame shows the decision.
                     if let im = (shown?.version == version ? shown?.image : nil) ?? model.cached(id, 400) {
-                        Image(nsImage: im).resizable().aspectRatio(contentMode: .fit).clipShape(.rect(cornerRadius: 4))
+                        Image(nsImage: im).resizable().aspectRatio(contentMode: .fit)
+                            .overlay { if let p = film.player { FilmView(player: p) } }.clipShape(.rect(cornerRadius: 4))
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(verdict.color, lineWidth: 3).padding(-8).opacity(verdict == .open ? 0 : 1).animation(.easeOut(duration: 0.15), value: verdict) }
                             .padding(.horizontal, 64).padding(.vertical, 56)
+                    } else if let p = film.player { FilmView(player: p).padding(.horizontal, 64).padding(.vertical, 56) }
+                    if item.kind == .video, film.step == .still {
+                        Button { film.play(id, model) } label: {
+                            Image(systemName: "play.fill").font(.system(size: 24)).offset(x: 2).frame(width: 68, height: 68).background(Ink.pane, in: .circle).overlay { Circle().strokeBorder(Ink.line) }.contentShape(.circle)
+                        }.buttonStyle(.plain).help(L("Play (space bar)")).accessibilityLabel(L("Play"))
                     }
                     HStack { step("chevron.left", -1, L("Previous photo")); Spacer(); step("chevron.right", 1, L("Next photo")) }.padding(14)
                 }
@@ -27,10 +34,15 @@ struct LoupeView: View {
                     Button { model.loupeID = nil } label: { Label(L("Close"), systemImage: "xmark") }.buttonStyle(PultButton()).padding(14).padding(.top, 20)
                 }
                 .overlay(alignment: .bottom) {
-                    if item.kind == .video { Text(L("Still image from the video")).font(.note).foregroundStyle(Ink.muted).padding(12) }
-                    else if cloud == .loading {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Getting sharper")) }.font(.note).padding(.horizontal, 13).frame(height: 32)
-                            .background(Ink.pane, in: .capsule).overlay { Capsule().strokeBorder(Ink.line) }.padding(12)
+                    if item.kind == .video {
+                        switch film.step {
+                        case .still, .playing: EmptyView()
+                        case .loading(let cloud): capsule { ProgressView().controlSize(.small); Text(cloud ? L("Loading from iCloud") : L("Loading")) }
+                        case .offline: Button(L("Try iCloud again")) { film.play(id, model) }.buttonStyle(PultButton()).padding(12)
+                        case .unplayable: capsule { Text(L("macOS cannot play this video")) }
+                        }
+                    } else if cloud == .loading {
+                        capsule { ProgressView().controlSize(.small); Text(L("Getting sharper")) }
                     } else if cloud == .failed {
                         Button(L("Try iCloud again")) { retry += 1 }.buttonStyle(PultButton()).padding(12)
                     }
@@ -41,14 +53,20 @@ struct LoupeView: View {
             .background(Ink.pane.ignoresSafeArea())
             .focusable().focusEffectDisabled().focused($focus).onAppear { focus = true }
             .onKeyPress(.escape) { model.loupeID = nil; return .handled }
-            .onKeyPress(.space) { model.loupeID = nil; return .handled }
+            .onKeyPress(.space) { if item.kind == .video { film.toggle(id, model) } else { model.loupeID = nil }; return .handled }
             .onKeyPress(.leftArrow) { move(-1); return .handled }
             .onKeyPress(.rightArrow) { move(1); return .handled }
             .onKeyPress("x") { model.toggle(id); return .handled }
             .onKeyPress("k") { model.keep(id); return .handled }
+            .onChange(of: version) { film.stop() }.onDisappear { film.stop() }
             .task(id: version) { similar = model.similar(to: id) }
             .task(id: "\(version)#\(retry)") { await load(item, version) }
         }
+    }
+
+    private func capsule<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 8) { content() }.font(.note).padding(.horizontal, 13).frame(height: 32)
+            .background(Ink.pane, in: .capsule).overlay { Capsule().strokeBorder(Ink.line) }.padding(12)
     }
 
     /// First show what is on the Mac. If that is too small, a medium version arrives from iCloud by itself.

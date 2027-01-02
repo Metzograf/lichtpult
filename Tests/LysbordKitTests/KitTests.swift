@@ -1,5 +1,6 @@
 import CoreGraphics
 import SQLite3
+import AVFoundation
 import XCTest
 @testable import LysbordKit
 
@@ -91,6 +92,7 @@ final class KitTests: XCTestCase {
         var isPhotosLibrary = true; var items: [Item]
         func list() async throws -> [Item] { items }
         func bytes(of id: String) -> Int64 { 1 }
+        func video(_ id: String, network: Bool) async -> LoadedVideo { LoadedVideo(item: nil, inCloud: false) }
         func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage { .init(image: nil, inCloud: true) }
         func moveToTrash(_ ids: [String]) async throws -> TrashResult { XCTFail("Ein Scan darf nie löschen"); return TrashResult(gone: []) }
         func bursts(_ keys: Set<String>) -> [String: BurstState] { [:] }
@@ -142,6 +144,13 @@ final class KitTests: XCTestCase {
 
     private func temporaryFolder() throws -> URL {
         let u = FileManager.default.temporaryDirectory.appending(path: "lysbord-\(UUID())"); try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
+    }
+    /// A video file must not send the player to other files or servers.
+    func testVideoPlaysOnlyItsOwnFile() async throws {
+        let dir = try temporaryFolder(), f = dir.appending(path: "a.mp4"), lib = FolderLibrary(root: dir); try Data("x".utf8).write(to: f)
+        let v = await lib.video(f.path, network: false), a = try XCTUnwrap(v.item?.asset as? AVURLAsset)
+        XCTAssertEqual(a.url, f); XCTAssertEqual(a.referenceRestrictions, .forbidAll)
+        let none = await lib.video(dir.path + "/b.mp4", network: true); XCTAssertNil(none.item); XCTAssertFalse(none.inCloud)
     }
     /// Renaming keeps the date. Then only the size shows that a different photo is at the path.
     func testSwappedFileWithSameDateLosesDeletionMark() async throws {

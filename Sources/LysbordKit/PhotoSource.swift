@@ -15,12 +15,21 @@ public struct LoadedImage: @unchecked Sendable {
     }
 }
 
+public struct LoadedVideo: @unchecked Sendable {
+    public var item: AVPlayerItem?
+    /// Nothing to play on this Mac, but the cloud has it.
+    public var inCloud: Bool
+    public init(item: AVPlayerItem?, inCloud: Bool) { self.item = item; self.inCloud = inCloud }
+}
+
 public protocol PhotoSource: Sendable {
     /// Second line in the delete dialog: what happens to the photos?
     var isPhotosLibrary: Bool { get }
     func list() async throws -> [Item]
     func bytes(of id: String) -> Int64
     func image(_ id: String, edge: Int, network: Bool) async -> LoadedImage
+    /// A video to play. Without the network, only what is already on this Mac.
+    func video(_ id: String, network: Bool) async -> LoadedVideo
     /// The only way in which Lysbord removes photos. Only the confirmation dialog calls it.
     /// Reports which photos are really gone afterwards. The app may forget only those.
     func moveToTrash(_ ids: [String]) async throws -> TrashResult
@@ -105,7 +114,7 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
     }
 
     private func request(_ a: PHAsset, _ edge: Int, _ network: Bool, _ mode: PHImageRequestOptionsDeliveryMode) async -> LoadedImage {
-        let r = Request(), stop = Self.mayCancel
+        let r = Request(LoadedImage(image: nil, inCloud: false)), stop = Self.mayCancel
         return await withTaskCancellationHandler { await withCheckedContinuation { c in
             guard r.start(c) else { return }
             let o = PHImageRequestOptions()
@@ -118,21 +127,36 @@ public final class PhotosLibrary: PhotoSource, @unchecked Sendable {
         } } onCancel: { if stop { r.cancel() } }
     }
 
+    public func video(_ id: String, network: Bool) async -> LoadedVideo {
+        guard let a = asset(id) else { return LoadedVideo(item: nil, inCloud: false) }
+        let r = Request(LoadedVideo(item: nil, inCloud: false))
+        return await withTaskCancellationHandler { await withCheckedContinuation { c in
+            guard r.start(c) else { return }
+            let o = PHVideoRequestOptions()
+            o.deliveryMode = .automatic; o.isNetworkAccessAllowed = network   // From iCloud, it plays while it loads.
+            r.running(PHImageManager.default().requestPlayerItem(forVideo: a, options: o) { item, info in
+                r.finish(LoadedVideo(item: item, inCloud: item == nil && (info?[PHImageResultIsInCloudKey] as? Bool) ?? false))
+            })
+        } } onCancel: { r.cancel() }
+    }
+
     /// Answers exactly once, even if the request is canceled. Photos does not reliably call back then.
-    private final class Request: @unchecked Sendable {
+    private final class Request<Answer: Sendable>: @unchecked Sendable {
         private let lock = NSLock()
-        private var waiting: CheckedContinuation<LoadedImage, Never>?, number: PHImageRequestID?, cancelled = false
-        func start(_ c: CheckedContinuation<LoadedImage, Never>) -> Bool {
+        private let nothing: Answer
+        private var waiting: CheckedContinuation<Answer, Never>?, number: PHImageRequestID?, cancelled = false
+        init(_ nothing: Answer) { self.nothing = nothing }
+        func start(_ c: CheckedContinuation<Answer, Never>) -> Bool {
             let stop = lock.withLock { if !cancelled { waiting = c }; return cancelled }
-            if stop { c.resume(returning: LoadedImage(image: nil, inCloud: false)) }
+            if stop { c.resume(returning: nothing) }
             return !stop
         }
         func running(_ n: PHImageRequestID) { if lock.withLock({ number = n; return cancelled }) { PHImageManager.default().cancelImageRequest(n) } }
-        func finish(_ i: LoadedImage) { lock.withLock { let c = waiting; waiting = nil; return c }?.resume(returning: i) }
+        func finish(_ i: Answer) { lock.withLock { let c = waiting; waiting = nil; return c }?.resume(returning: i) }
         func cancel() {
             let n = lock.withLock { cancelled = true; return number }
             if let n { PHImageManager.default().cancelImageRequest(n) }
-            finish(LoadedImage(image: nil, inCloud: false))
+            finish(nothing)
         }
     }
 
@@ -269,10 +293,33 @@ public final class FolderLibrary: PhotoSource, @unchecked Sendable {
         if let s = CGImageSourceCreateWithURL(u as CFURL, nil), CGImageSourceGetCount(s) > 0 {
             return LoadedImage(image: CGImageSourceCreateThumbnailAtIndex(s, 0, o as CFDictionary), inCloud: false)
         }
-        // A movie file may refer to other files or servers. Lysbord does not follow such references.
-        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u, options: [AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)]))
+        let g = AVAssetImageGenerator(asset: Self.movie(u))
         g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: edge, height: edge)
         return LoadedImage(image: try? await g.image(at: .zero).image, inCloud: false)
+    }
+
+    /// A movie file may refer to other files or servers. Lysbord does not follow such references.
+    static func movie(_ u: URL) -> AVURLAsset { AVURLAsset(url: u, options: [AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue)]) }
+
+    public func video(_ id: String, network: Bool) async -> LoadedVideo {
+        let u = URL(fileURLWithPath: id)
+        if FileFacts.isDataless(id) {
+            guard network else { return LoadedVideo(item: nil, inCloud: true) }
+            // The cloud service loads the whole file. Only closing the large view stops the wait.
+            let c = NSFileCoordinator()
+            let ready = await withTaskCancellationHandler {
+                await withCheckedContinuation { (k: CheckedContinuation<Bool, Never>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        var e: NSError?, ok = false
+                        c.coordinate(readingItemAt: u, options: [], error: &e) { _ in ok = !FileFacts.isDataless(id) }
+                        k.resume(returning: ok)
+                    }
+                }
+            } onCancel: { c.cancel() }
+            guard ready else { return LoadedVideo(item: nil, inCloud: true) }
+        }
+        guard FileFacts.presence(id) == .file else { return LoadedVideo(item: nil, inCloud: false) }
+        return LoadedVideo(item: AVPlayerItem(asset: Self.movie(u)), inCloud: false)
     }
 
     public func replaced(among items: [Item]) -> [String] {
